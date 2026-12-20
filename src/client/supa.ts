@@ -70,7 +70,7 @@ export class SupabaseApi implements Api {
     const { data } = await this.sb.auth.getSession();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
-    // An older function ignores roomId. Use a separate route so it cannot apply private orders to Veyra.
+    // An older function ignores roomId. Use a separate route so it cannot apply private orders to Terra.
     const roomId = sessionStorage.getItem('dominion.room');
     const route = roomId ? 'private_' + method : method;
     const r = await fetch(`${this.base}/${route}`, { method: 'POST', headers, body: JSON.stringify({ args: { ...args, roomId } }) });
@@ -84,7 +84,7 @@ export class SupabaseApi implements Api {
     }
     if (j?.error === 'Select a world you belong to.') { sessionStorage.removeItem('dominion.room'); location.reload(); }
     if (!r.ok) throw new Error(j?.error || `Request failed (${r.status})`);
-    if (method === 'world' && j.result && !j.result.name) j.result.name = 'Veyra';
+    if (method === 'world' && j.result && !j.result.name) j.result.name = 'Terra';
     return j.result as T;
   }
 

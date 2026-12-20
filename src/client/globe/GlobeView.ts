@@ -1,4 +1,4 @@
-// The living globe of Veyra, and its flat atlas twin. Plain three.js: one sphere (or
+// The living globe of Terra, and its flat atlas twin. Plain three.js: one sphere (or
 // plane) with a custom shader that reads a region-id texture, so every region can be
 // tinted, outlined and highlighted on the GPU without any region geometry.
 import * as THREE from 'three';
@@ -729,8 +729,7 @@ export class GlobeView {
     if (level === 0) {
       for (const [name, p] of this.continentCentres()) {
         const s = this.project(p);
-        const sea = name.startsWith('the');
-        if (s && !sea) draw(name.replace(/^the /, ''), s.x, s.y, sea ? `600 12px ${SERIF}` : `800 12px ${SANS}`, sea ? 'rgba(244,248,251,0.95)' : '#16202b', sea ? 0.4 : 1.5, sea ? 'rgba(28,56,80,0.35)' : undefined);
+        if (s) draw(name, s.x, s.y, `800 12px ${SANS}`, '#16202b', 1.5);
       }
       return;
     }
@@ -780,7 +779,7 @@ export class GlobeView {
     if (this._centres && this.centresFlat === this.flat) return this._centres;
     const acc = new Map<string, { v: THREE.Vector3; n: number; lat: number; lon: number }>();
     for (const r of this.map.regions) {
-      if (r.type === 'ice' || r.continent === 'the Ninefold Isles') continue;
+      if (r.type !== 'land' || r.continent === 'Outer Islands') continue;
       const v = new THREE.Vector3(...latLonToVec(r.lat, r.lon));
       const a = acc.get(r.continent) ?? { v: new THREE.Vector3(), n: 0, lat: 0, lon: 0 };
       a.v.add(v); a.n++; acc.set(r.continent, a);

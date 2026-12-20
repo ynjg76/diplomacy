@@ -14,7 +14,7 @@ export function Worlds() {
     if (me && !api.demo) api.call<Room[]>('listWorlds').then(list => {
       setRooms(list);
       setAvailable(true);
-    }).catch(e => setError(e.message === 'Unknown action.' ? 'Private worlds are awaiting the server update. You can still enter Veyra.' : e.message));
+    }).catch(e => setError(e.message === 'Unknown action.' ? 'Private worlds are awaiting the server update. You can still enter Terra.' : e.message));
   }, [me, api]);
   function enter(id: string, route = '/found') {
     sessionStorage.setItem('dominion.room', id);
@@ -30,10 +30,10 @@ export function Worlds() {
   }
   return <><TopNav/><main className="directory">
     <h1>Your worlds</h1>
-    {!me ? <div className="signedOut"><h2>Play with friends</h2><p>Join Veyra, host a private world or enter an invitation code after signing in.</p><a className="btn primary" href="#/login">Log in</a> <a className="btn" href="#/signup">Create an account</a></div> : <>
+    {!me ? <div className="signedOut"><h2>Play with friends</h2><p>Join Terra, host a private world or enter an invitation code after signing in.</p><a className="btn primary" href="#/login">Log in</a> <a className="btn" href="#/signup">Create an account</a></div> : <>
       <p>Each world has its own nations, messages and clock. You can rule one nation in each.</p>
       {error && <p role="alert" className="error">{error}</p>}
-      <div className="roomLayout"><section><h2>Games</h2>{[{id:'',name:'Veyra',members:0,day:0,invite:''}, ...rooms].map(r =>
+      <div className="roomLayout"><section><h2>Games</h2>{[{id:'',name:'Terra',members:0,day:0,invite:''}, ...rooms].map(r =>
         <article key={r.id}>
           <div><h3>{r.name}</h3>
           {r.id ? 'Day '+r.day+' · '+r.members+' joined' : 'Public world'}

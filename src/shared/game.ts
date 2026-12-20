@@ -5,7 +5,7 @@ import type { GameMap, UnitType } from './mapgen.ts';
 import { adjacentFor } from './mapgen.ts';
 import { adjudicate, type Order, type OrderResult, type Unit } from './engine.ts';
 import { bfs, checkOrder, describeOrder, explainFailure, type Ctx } from './rules.ts';
-import { CULTURES, cultureById } from './names.ts';
+import { CULTURES, cultureById, channelKeys } from './names.ts';
 import { mulberry32, pick, shuffle } from './rng.ts';
 import { botOrders } from './bots.ts';
 
@@ -208,7 +208,7 @@ export class Game {
     return {
       day: this.w.day, nextTickAt: this.w.nextTickAt, now: this.deps.now(), muster: this.isMusterDay(),
       daysToMuster: (MUSTER_EVERY - (this.w.day % MUSTER_EVERY)) % MUSTER_EVERY,
-      name: this.db.worldName ?? "Veyra",
+      name: this.db.worldName ?? "Terra",
       weather: this.db.weather && this.db.weather.day - this.w.day <= 2 ? this.db.weather : undefined, units: this.w.units, owner: this.w.owner, nations,
       coalitions: this.db.coalitions.map((c) => ({ id: c.id, name: c.name, color: c.color, members: c.members })),
       stats: {
@@ -536,7 +536,7 @@ export class Game {
     if (battles.length) lines.push(`${battles.length} ${battles.length === 1 ? 'army was' : 'armies were'} driven from the field; ${retreatOut.filter((r) => r.to === null && r.unit.nation > 0).length} did not survive the retreat.`);
     if (bounces) lines.push(`${bounces} ${bounces === 1 ? 'attack' : 'attacks'} broke against equal force.`);
     if (muster) lines.push(`Muster Day: ${built.length} new units raised, ${disbanded.length} disbanded.`);
-    if (!lines.length) lines.push('A quiet day across Veyra. The borders hold.');
+    if (!lines.length) lines.push('A quiet day. The borders hold.');
 
     const holdings: Record<number, number> = {};
     for (const n of w.nations) if (n.status === 'active') holdings[n.id] = this.holdingsOf(n.id);
@@ -581,8 +581,8 @@ export class Game {
     const n = this.requireNation(t);
     const conts = new Set(this.w.owner.map((o, i) => (o === n.id ? this.map.regions[i].continent : null)).filter(Boolean) as string[]);
     const dms = new Set(this.db.messages.filter((m) => m.channel.startsWith('dm:') && this.canRead(n, m.channel)).map((m) => m.channel));
-    const list: { id: string; label: string; kind: string; unread: number }[] = [{ id: 'world', label: 'All of Veyra', kind: 'world', unread: 0 }];
-    for (const c of conts) list.push({ id: `region:${c}`, label: cap(c), kind: 'region', unread: 0 });
+    const list: { id: string; label: string; kind: string; unread: number }[] = [{ id: 'world', label: this.db.worldName ?? 'Terra', kind: 'world', unread: 0 }];
+    for (const c of conts) list.push({ id: `region:${channelKeys[c] ?? c}`, label: cap(c), kind: 'region', unread: 0 });
     const co = this.db.coalitions.find((c) => c.members.includes(n.id));
     if (co) list.push({ id: `co:${co.id}`, label: co.name, kind: 'coalition', unread: 0 });
     for (const d of dms) {
@@ -784,7 +784,7 @@ export class Game {
       if (!spots.length) continue;
       const spot = pick(r, spots);
       const used = new Set(this.w.nations.map((n) => n.name));
-      const name = culture.nations.find((x) => !used.has(x)) ?? `${culture.name} Free League ${i}`;
+      const name = culture.nations.find((x) => !used.has(x)) ?? `${culture.name} Republic ${i}`;
       const color = PIGMENTS[i % PIGMENTS.length];
       this.createNation({ culture: culture.id, region: spot.region, name, motto: '', color, flag: randomFlag(r, color) }, null, true);
     }

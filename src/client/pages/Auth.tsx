@@ -22,7 +22,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
       if (r?.pending) { setNote(`We sent a confirmation link to ${f.email}. Open it to finish signing up.`); return; }
       await refreshMe();
       if (r.me?.needsName) { go('/name'); return; }
-      toast(mode === 'signup' ? `Welcome to Veyra, ${r.me.username}.` : `Welcome back, ${r.me.username}.`);
+      toast(mode === 'signup' ? `Welcome to Terra, ${r.me.username}.` : `Welcome back, ${r.me.username}.`);
       go(api.demo ? '/play' : '/worlds');
     } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   };
@@ -90,7 +90,7 @@ export function ChooseName() {
     try {
       const m: any = await api.call('claimName', { username: name });
       await refreshMe();
-      toast(`Welcome to Veyra, ${m.username}.`);
+      toast(`Welcome to Terra, ${m.username}.`);
       go(api.demo ? '/play' : '/worlds');
     } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   };

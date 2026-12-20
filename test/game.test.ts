@@ -16,6 +16,20 @@ function makeGame() {
 const flag = { field: '#aa3333', division: 'plain', second: '#ffffff', charge: 'none', chargeColor: '#ffffff' };
 
 describe('game service', () => {
+  it('gives every location a unique name on the standard map', () => {
+    expect(new Set(map.regions.map(r => r.name)).size).toBe(2200);
+  });
+
+  it('shows the new continent label while keeping the original regional chat', async () => {
+    const { g, db } = makeGame();
+    const { token } = await g.signup(undefined, { username: 'Ada', email: 'ada@x.io', password: 'password1' });
+    const spot = g.startSpots(token, { culture: 'keshi' })[0];
+    const { nation } = g.found(token, { culture: 'keshi', region: spot.region, name: 'Testland', color: '#aa3333', flag });
+    const region = map.regions.find(r => r.continent === 'Pacifica' && r.type === 'land')!;
+    db.world.owner[region.id] = nation.id;
+    expect(g.channels(token)).toContainEqual(expect.objectContaining({ label: 'Pacifica', id: 'region:Aurath' }));
+  });
+
   it('signs up, makes the first user admin and logs in', async () => {
     const { g } = makeGame();
     const a = await g.signup(undefined, { username: 'Ada', email: 'ada@x.io', password: 'password1' });

@@ -35,7 +35,7 @@ const supa = SUPABASE_URL ? new SupabaseAuth(SUPABASE_URL, SUPABASE_KEY) : null;
 // Storage: Postgres (Supabase) when DATABASE_URL is set, otherwise data/world.json.
 const store: Store = DATABASE_URL ? new PgStore(DATABASE_URL, process.env.WORLD_ID || 'main') : new FileStore(DATA_DIR);
 
-console.log('Generating Veyra…');
+console.log('Generating Terra…');
 const { map } = generateMap(SEED);
 const mapJson = JSON.stringify(map);
 

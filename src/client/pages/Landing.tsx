@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
+import { reducedMotion, useReveal } from "../components/Motion";
+import { ArrowUp, ArrowRight, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useApp, useNow, fmtCountdown } from '../state';
 import { TopNav } from '../components/Nav';
@@ -25,7 +26,7 @@ function Training() {
     return ()=>observer.disconnect();
   },[]);
   const [run, setRun] = useState(0);
-  return <Tabs.Root ref={board} className="training" defaultValue="0">
+  return <Tabs.Root ref={board} data-reveal="" className="training" defaultValue="0">
     <div className="lessonTitle"><h2>Try an order</h2><a href="#/manual">Full rules <ChevronRight size={16}/></a></div>
     <Tabs.List aria-label="Order scenarios">{lessons.map(([name],i)=>
       <Tabs.Trigger key={name} value={String(i)}>{name}</Tabs.Trigger>)}</Tabs.List>
@@ -46,6 +47,20 @@ function Training() {
 export function Landing() {
   const {world,map,api,me} = useApp();
   const now = useNow();
+  const lobby = useRef<HTMLElement>(null);
+  const play = useRef<HTMLAnchorElement>(null);
+  const [docked,setDocked] = useState(false);
+  const destination = me ? '#/play' : '#/signup';
+  const action = me?.nationId ? 'Resume game' : 'Found a nation';
+  useReveal(lobby);
+  useEffect(()=>{
+    if (!play.current || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry])=>{
+      setDocked(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(play.current);
+    return ()=>observer.disconnect();
+  }, []);
   const view = useRef<GlobeView|null>(null);
   const [rotating,setRotating] = useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [region,setRegion] = useState<number|null>(null);
@@ -59,7 +74,7 @@ export function Landing() {
     setRegion(id);
     view.current?.flyTo(id,2.8);
   }
-  return <><TopNav/><main className="lobby">
+  return <><TopNav/><main ref={lobby} className="lobby">
     <div className="match">
       <div className="planet" onPointerDown={e=>{if(e.target instanceof HTMLCanvasElement) setRotating(false)}}>
         <GlobeHost autoRotate={rotating} onReady={v=>{
@@ -76,28 +91,36 @@ export function Landing() {
         </div>
       </div>
       <section className="launch">
-        <div className="liveLine">{world && <i/>}{world?.name ?? 'Veyra'} <span>Day {world?.day ?? '…'}</span></div>
+        <div className="liveLine">{world && <i/>}{world?.name ?? 'Terra'} <span>Day {world?.day ?? '…'}</span></div>
         <h1>Dominion</h1>
         <p>Rule a nation in a world of rival players. Make deals, send secret orders and watch every army move at once.</p>
-        <a className="launchPlay" href={me?'#/play':'#/signup'}>{me?.nationId?'Resume game':'Found a nation'}<ArrowRight/></a>
+        <a ref={play} className="launchPlay" href={destination}>{action}<ArrowRight/></a>
         {!api.demo && <a className="launchLink" href="#/worlds">Create or join a world<ChevronRight/></a>}
         <button className="launchLink" onClick={()=>document.querySelector('.training')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>Learn the orders<ChevronRight/></button>
         {world && <div className="deadline">Next turn in <time>{fmtCountdown(world.nextTickAt-now)}</time></div>}
       </section>
     </div>
     <div className="dispatches">
-      <section><h2>Leading nations</h2>
+      <section data-reveal=""><h2>Leading nations</h2>
         {nations.length===0 && <p>No nations have been founded yet.</p>}
         {nations.slice(0,5).map((n,i)=><button key={n.id} onClick={()=>{
           const id=world?.owner.findIndex(o=>o===n.id) ?? -1;
           if(id>=0){inspect(id); document.querySelector('.planet')?.scrollIntoView({block:'center'})}
         }}><small>{i+1}</small><Flag flag={n.flag} width={30}/>{n.name}<span>{n.holdings} holdings</span><ChevronRight size={16}/></button>)}
       </section>
-      <section><h2>Latest dispatches</h2>
+      <section data-reveal=""><h2>Latest dispatches</h2>
         {world?.headlines.length?world.headlines.slice(0,3).map((h,i)=><p key={i}>{h}</p>):<p>The first dispatch will appear when the turn resolves.</p>}
         <a href="#/chronicle">Read the chronicle <ArrowRight size={16}/></a>
       </section>
     </div>
     <Training/>
+    <div className={docked ? 'playDock visible' : 'playDock'} aria-hidden={!docked}>
+      <button tabIndex={docked ? 0 : -1} aria-label="Back to top" onClick={()=>{
+        play.current?.focus({preventScroll:true});
+        window.scrollTo({top:0,behavior:reducedMotion()?'instant':'smooth'});
+      }}><ArrowUp size={19}/></button>
+      {world && <span>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></span>}
+      <a tabIndex={docked ? 0 : -1} href={destination}>{action}<ArrowRight size={18}/></a>
+    </div>
   </main></>;
 }

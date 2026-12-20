@@ -138,7 +138,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
   if (!world) return null;
   const mine = world.coalitions.find((c) => c.members.includes(myId));
   const run = async (m: string, a: any, ok: string) => { try { await api.call(m, a); await refreshWorld(); setInvites(await api.call('myInvites')); toast(ok); } catch (e: any) { toast(e.message); } };
-  const list = world.nations.filter((n) => n.status === 'active' && [n.name, n.ownerName, cultureById(n.culture)?.name].join(' ').toLowerCase().includes(filter.trim().toLowerCase())).sort((a, b) => Number(b.id === myId) - Number(a.id === myId) || (sort === "Name" ? a.name.localeCompare(b.name) : sort === "Units" ? b.units - a.units : b.holdings - a.holdings));
+  const list = world.nations.filter((n) => n.status === 'active' && searchKey([n.name, n.ownerName, cultureById(n.culture)?.name].join(' ')).includes(searchKey(filter))).sort((a, b) => Number(b.id === myId) - Number(a.id === myId) || (sort === "Name" ? a.name.localeCompare(b.name) : sort === "Units" ? b.units - a.units : b.holdings - a.holdings));
   return (
     <div>
       <h3>Coalition</h3>
@@ -228,7 +228,7 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
 export function RegionTab({ region, locate }: { region: number | null; locate: (id:number)=>void }) {
   const { map, world } = useApp();
   const [query,setQuery] = useState('');
-  const matches = query.trim() ? map.regions.filter(r=>r.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0,8) : [];
+  const matches = query.trim() ? map.regions.filter(r=>searchKey(r.name).includes(searchKey(query))).slice(0,8) : [];
   const search = <div className="lookup">
     <input type="search" aria-label="Find region" placeholder="Find a region…" value={query} onChange={e=>setQuery(e.target.value)}/>
     {matches.map(r=><button className="btn small" key={r.id} onClick={()=>{locate(r.id);setQuery('');}}>{r.name} · {r.continent}</button>)}
@@ -255,4 +255,8 @@ export function RegionTab({ region, locate }: { region: number | null; locate: (
       </table>
     </div>
   );
+}
+
+function searchKey(value: string) {
+  return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ø/g, 'o').replace(/ł/g, 'l');
 }

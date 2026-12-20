@@ -51,7 +51,7 @@ jobs:
       - name: Verify the deployed world API
         run: |
           for attempt in {1..6}; do
-            if curl -fsS --max-time 15 -H 'Content-Type: application/json' -d '{}' "https://$PROJECT_REF.supabase.co/functions/v1/game/world" | jq -e '.result | .name == "Veyra" and .day >= 1 and (.units | length > 0)' >/dev/null; then
+            if curl -fsS --max-time 15 -H 'Content-Type: application/json' -d '{}' "https://$PROJECT_REF.supabase.co/functions/v1/game/world" | jq -e '.result | .name == "Terra" and .day >= 1 and (.units | length > 0)' >/dev/null; then
               exit 0
             fi
             sleep 5

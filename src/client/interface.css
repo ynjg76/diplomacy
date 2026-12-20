@@ -35,7 +35,7 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
 .mast button,.lobby button {background:none;cursor:pointer;border:0;padding:0;color:inherit;font:inherit}
 .mast button {padding:6px;line-height:0}
 .menuSwitch {display:none}
-.lobby {margin:auto;width:var(--wide);padding-bottom:6vw}
+.lobby {margin:auto;width:var(--wide);padding-bottom:max(110px,6vw)}
 .match {display:grid;grid-template-columns:54fr 46fr;align-items:center;gap:5%;padding:28px 0 42px}
 .planet {position:relative;min-width:0;height:clamp(460px,47vw,625px);animation:arrive .7s}
 .planet .globe-host {bottom:34px}
@@ -279,3 +279,34 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
 .tile.origin,.tile.ally {color:var(--sea)}
 .tile.rival {color:var(--oxblood)}
 .directory .roomLayout article>div {flex:1}
+
+.playDock {
+  position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;z-index:10;
+  display:flex;align-items:center;gap:16px;padding:6px;max-width:calc(100vw - 20px);
+  background:white;border:1px solid var(--rule);border-radius:22px;
+  box-shadow:0 6px 26px #16202b20;white-space:nowrap;
+  transform:translate(-50%,150%);opacity:0;visibility:hidden;
+  transition:transform .38s cubic-bezier(.2,.85,.26,1.1),opacity .22s,visibility .38s;
+}
+.playDock.visible {transform:translate(-50%,0);opacity:1;visibility:visible}
+.lobby .playDock button {width:44px;height:44px;justify-content:center;border-radius:16px;background:var(--paper-2)}
+.playDock span {color:var(--ink-2);font-size:12px}
+.playDock time {display:block;font-weight:750;font-variant-numeric:tabular-nums}
+.playDock a {background:var(--sea);color:white;gap:10px;font-weight:750;padding:0 16px;height:44px;border-radius:16px}
+.playDock a:hover {background:var(--sea-2)}
+@media (max-width:480px) {
+  .playDock {gap:10px}
+  .playDock a {font-size:14px;padding:0 12px}
+}
+@media (max-width:360px) {.playDock span {display:none}}
+@media (prefers-reduced-motion:no-preference) {
+  .lobby.reveal-on [data-reveal] {transition:opacity .46s,transform .65s cubic-bezier(.17,.84,.3,1)}
+  .lobby.reveal-on [data-reveal]:not(.in):not(:focus-within) {opacity:0;transform:translateY(34px) scale(.975)}
+  .reveal-on .dispatches section.in:not(:focus-within) > :is(button,p,a) {animation:dispatchEnter .48s cubic-bezier(.17,.84,.3,1) backwards}
+  .dispatches section.in > :nth-child(3) {animation-delay:70ms!important}
+  .dispatches section.in > :nth-child(4) {animation-delay:140ms!important}
+  .dispatches section.in > :nth-child(5) {animation-delay:210ms!important}
+  .dispatches section.in > :nth-child(6) {animation-delay:280ms!important}
+  @media (min-width:901px) {.reveal-on .dispatches section + section {transition-delay:.12s}}
+}
+@keyframes dispatchEnter {from {opacity:0;transform:translateY(18px)}}

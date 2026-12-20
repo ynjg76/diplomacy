@@ -114,7 +114,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'start', title: 'Your first day', summary: 'The whole game in five steps.',
     body: ({ inGame, onTour }) => (<>
-      <p>Dominion is played one day at a time. Everyone writes orders for their units in secret, and once a day, at the same moment, every order in the world happens together. Combat is deterministic. Equal attacks bounce, and support can break a tie.</p><p>Choose Worlds to enter Veyra, create a private game or join by code. Hosts can copy the code under Invite players.</p><p>Meteors, tornadoes, hurricanes, blizzards and tsunamis are random. Check Orders for a two-day forecast. Units starting in the affected regions must hold on the event day. You can move away before then.</p>
+      <p>Dominion is played one day at a time. Everyone writes orders for their units in secret, and once a day, at the same moment, every order in the world happens together. Combat is deterministic. Equal attacks bounce, and support can break a tie.</p><p>Choose Worlds to enter Terra, create a private game or join by code. Hosts can copy the code under Invite players.</p><p>Meteors, tornadoes, hurricanes, blizzards and tsunamis are random. Check Orders for a two-day forecast. Units starting in the affected regions must hold on the event day. You can move away before then.</p>
       <ol className="steps">
         <li><b>Find your nation.</b> Your units have a gold ring and your borders glow. The house button on the right of the map flies you home.</li>
         <li><b>Give each unit an order.</b> Click a unit, then choose Hold, Move, Support or Convoy in the bar at the bottom of the map.</li>

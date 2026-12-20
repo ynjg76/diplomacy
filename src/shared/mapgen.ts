@@ -1,7 +1,8 @@
-// Procedural generator for the planet Veyra. Deterministic for a given seed, so the
+// Procedural generator for the planet Terra. Deterministic for a given seed, so the
 // server, the browser and the offline demo all build exactly the same board.
-import { mulberry32, makeNoise3, fbm, shuffle, latLonToVec, vecToLatLon, pick, type Rng } from './rng.ts';
-import { CULTURES, makeName, seaName, loreLine } from './names.ts';
+import { mulberry32, makeNoise3, fbm, shuffle, latLonToVec, vecToLatLon } from './rng.ts';
+import { places } from './places.ts';
+import { CULTURES, loreLine } from './names.ts';
 
 export type RegionType = 'land' | 'sea' | 'ice';
 export interface Region {
@@ -165,17 +166,17 @@ export function generateMap(seed = 7031): { map: GameMap; raster: Uint16Array } 
     comps.push(c);
   }
   const order = comps.map((c, i) => i).sort((a, b) => comps[b].length - comps[a].length);
-  const contNames = ['Aurath', 'Hesperon', 'Drem', 'Taliq', 'Corvel', 'Iskand'];
+  const contNames = ['Pacifica', 'Atlantica', 'Meridian', 'Solana', 'Oceania', 'Altura'];
   const contName = new Map<number, string>();
-  order.forEach((ci, rank) => contName.set(ci, comps[ci].length >= 14 && rank < contNames.length ? contNames[rank] : 'the Ninefold Isles'));
+  order.forEach((ci, rank) => contName.set(ci, comps[ci].length >= 14 && rank < contNames.length ? contNames[rank] : 'Outer Islands'));
 
   // seas grouped into oceans by longitude/latitude bands for channels
   const oceanName = (la: number, lo: number) => {
-    if (la > 35) return 'the Boreal Sea';
-    if (la < -35) return 'the Austral Sea';
-    if (lo < -60) return 'the Western Main';
-    if (lo < 60) return 'the Middle Sea';
-    return 'the Eastern Main';
+    if (la > 35) return 'North Ocean';
+    if (la < -35) return 'Southern Ocean';
+    if (lo < -60) return 'West Pacific';
+    if (lo < 60) return 'Central Ocean';
+    return 'East Pacific';
   };
 
   // holdings: no two adjacent, about 1 in 3 land regions
@@ -223,19 +224,28 @@ export function generateMap(seed = 7031): { map: GameMap; raster: Uint16Array } 
     return 'plains';
   };
 
-  const used = new Set<string>();
+  // Keep naming independent of the random stream that determines geography.
+  const labels = mulberry32(seed ^ 0x7e21);
+  const pools = new Map<string, string[]>();
+  for (const c of CULTURES) pools.set(c.id, shuffle(labels, [...places[c.id]]));
+  function marineNames(roots: string[], forms: string[]) {
+    return shuffle(labels, roots.flatMap(root => forms.map(form => root + ' ' + form)));
+  }
+  pools.set('deep', marineNames(places.ocean, ['Basin','Rise','Trench','Ridge','Passage','Deep']));
+  pools.set('shallows', marineNames(places.ocean, ['Bay','Sound','Strait','Banks','Channel']));
+  pools.set('ice', marineNames(places.polar, ['Ice Shelf','Glacier','Ice Field','Ice Cap']));
+  const counts = new Map<string, number>();
   const regions: Region[] = [];
   for (let i = 0; i < n; i++) {
     const t = type[i];
     const terrain = terrainOf(i);
-    let name: string;
-    const r: Rng = mulberry32(seed * 7919 + i);
-    let tries = 0;
-    do {
-      name = t === 'land' ? makeName(r, culture[i]!, terrain) : t === 'sea' ? seaName(r, terrain) : `${pick(r, ['The White', 'The Pale', 'The Silent', 'Rimeholt', 'The Glass'])} ${pick(r, ['Waste', 'Shelf', 'Crown', 'Barrens', 'Expanse'])}`;
-      tries++;
-    } while (used.has(name) && tries < 40 && t !== 'ice');
-    used.add(name);
+    const key = t === 'land' ? culture[i]! : t === 'sea' ? terrain : 'ice';
+    const list = pools.get(key)!;
+    const index = counts.get(key) ?? 0;
+    counts.set(key, index + 1);
+    const base = list[index % list.length];
+    const name = index < list.length ? base : base + ' District ' + Math.floor(index / list.length);
+    const r = mulberry32(seed * 7919 + i);
     regions.push({
       id: i,
       name,
@@ -245,13 +255,13 @@ export function generateMap(seed = 7031): { map: GameMap; raster: Uint16Array } 
       holding: !!holding[i],
       lat: +lat[i].toFixed(3),
       lon: +lon[i].toFixed(3),
-      continent: t === 'land' ? contName.get(comp[i])! : t === 'sea' ? oceanName(lat[i], lon[i]) : 'the Ice',
+      continent: t === 'land' ? contName.get(comp[i])! : t === 'sea' ? oceanName(lat[i], lon[i]) : 'Polar Zone',
       culture: culture[i],
-      lore: t === 'ice' ? 'Uncharted ice. No army has crossed it and come back.' : loreLine(r, terrain, !!holding[i]),
+      lore: t === 'ice' ? 'Permanent ice prevents troop movements.' : loreLine(r, terrain, !!holding[i]),
       adj: [...adj[i]].sort((a, b) => a - b),
     });
   }
-  return { map: { seed, version: `veyra-${seed}-1`, seeds, regions }, raster };
+  return { map: { seed, version: `terra-${seed}-2`, seeds, regions }, raster };
 }
 
 // ---------- movement graph helpers used by the rules ----------

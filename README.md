@@ -1,10 +1,10 @@
 # Dominion
 
-A browser strategy game of negotiation and simultaneous orders, set on **Veyra**, an invented planet you can spin in 3D.
-Players can enter public Veyra or host private worlds on the same geography. Players found a nation, talk with their neighbours, write secret orders,
+A browser strategy game of negotiation and simultaneous orders, set on **Terra**, an invented planet you can spin in 3D.
+Players can enter public Terra or host private worlds on the same geography. Players found a nation, talk with their neighbours, write secret orders,
 and once a day every order on the planet resolves at the same moment. No dice.
 
-This is a working prototype of the plan in the project's plan doc. The game is called Dominion (renamed from the working title Oathbound; the database schema and Supabase project keep the old name). "Veyra" is a placeholder world name.
+This is a working prototype of the plan in the project's plan doc. The game is called Dominion (renamed from the working title Oathbound; the database schema and Supabase project keep the old name).
 
 ## Run it locally
 
@@ -16,7 +16,7 @@ npm run build      # builds the website into dist/
 npm start          # serves game + website on http://localhost:8787
 ```
 
-Open <http://localhost:8787>, create an account and select **Worlds**. Enter public Veyra, create a private world, or paste an invitation code. Hosts can share a code from **Invite players**. Each tab remembers its own selection.
+Open <http://localhost:8787>, create an account and select **Worlds**. Enter public Terra, create a private world, or paste an invitation code. Hosts can share a code from **Invite players**. Each tab remembers its own selection.
 The **first account** created on a new world becomes its admin.
 
 For development with hot reload (website on :5173, API on :8787):

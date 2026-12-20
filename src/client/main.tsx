@@ -48,7 +48,7 @@ function Boot() {
   if (!s) return (
     <div className="loader"><div>
       <Compass className="compass" />
-      <p className="smallcaps" style={{ fontSize: '1.2rem' }}>{err ? 'The map could not be drawn' : 'Drawing the coasts of Veyra…'}</p>
+      <p className="smallcaps" style={{ fontSize: '1.2rem' }}>{err ? 'The map could not be drawn' : 'Drawing the coasts of Terra…'}</p>
       {err && <p className="error">{err}</p>}
     </div></div>
   );
