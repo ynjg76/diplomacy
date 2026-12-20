@@ -13,12 +13,12 @@ export function Chronicle() {
     <>
       <TopNav />
       <div className="page">
-        <h1 style={{ textAlign: 'center', margin: '0.6rem 0 0.2rem' }}>News of the World</h1>
-        <p className="muted" style={{ textAlign: 'center', fontFamily: 'var(--serif)', fontStyle: 'italic' }}>Printed after every tick. Day {world?.day ?? '…'} is being written now.</p>
+        <h1 style={{ textAlign: 'center', margin: '0.6rem 0 0.2rem' }}>Chronicle</h1>
+        <p className="muted" style={{ textAlign: 'center', fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{world?.name} · Day {world?.day ?? '…'}</p>
         <hr className="rule" />
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2.5rem' }}>
+        <div className="infoGrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2.5rem' }}>
           <div>
-            {days.length === 0 && <p className="muted">The presses are quiet: no day has resolved yet.</p>}
+            {days.length === 0 && <p className="muted">The first report will appear after day one.</p>}
             {days.map((d) => (
               <article key={d.day} className="chronicle-day">
                 <div><div className="d">Day {d.day}</div><small className="muted">{new Date(d.resolvedAt).toLocaleDateString()}{d.muster ? ' · Muster' : ''}</small></div>
@@ -35,7 +35,7 @@ export function Chronicle() {
                   <span className="grow"><b><a href={`#/nation/${n.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{n.name}</a></b><small>{n.holdings} holdings</small></span>
                 </div>
               ))}
-              <p className="muted" style={{ fontSize: '0.8rem' }}>Era rankings and titles arrive with the first 90-day era.</p>
+              <p className="muted" style={{ fontSize: '0.8rem' }}>Ranked by holdings. Select a nation to see its history.</p>
             </div>
           </aside>
         </div>
@@ -71,7 +71,7 @@ export function NationPage({ id }: { id: number }) {
           </div>
         </div>
         <hr className="rule" />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+        <div className="infoGrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
           <div className="card">
             <div className="eyebrow">Holdings over time</div>
             {hist.length > 1 ? (

@@ -4,12 +4,12 @@ import type { GameMap } from '../../shared/mapgen.ts';
 import { makeNoise3, latLonToVec } from '../../shared/rng.ts';
 
 const T: Record<string, [number, number, number]> = {
-  plains: [235, 231, 205], forest: [149, 187, 156], jungle: [91, 151, 125], steppe: [219, 214, 176],
-  desert: [226, 206, 152], hills: [198, 178, 128], mountains: [173, 169, 161], tundra: [206, 203, 184],
+  plains: [208, 227, 183], forest: [125, 190, 140], jungle: [91, 151, 125], steppe: [219, 214, 176],
+  desert: [226, 206, 152], hills: [190, 199, 151], mountains: [173, 169, 161], tundra: [206, 203, 184],
   marsh: [168, 174, 134], ice: [233, 236, 232],
 };
-const SEA_NEAR: [number, number, number] = [105, 183, 192];
-const SEA_FAR: [number, number, number] = [28, 77, 111];
+const SEA_NEAR: [number, number, number] = [111, 196, 226];
+const SEA_FAR: [number, number, number] = [32, 88, 170];
 const INK: [number, number, number] = [43, 36, 32];
 
 function hash(x: number, y: number) {

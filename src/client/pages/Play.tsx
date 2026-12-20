@@ -1,3 +1,4 @@
+import { Tags } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
@@ -28,6 +29,7 @@ export function Play() {
   const [left, setLeft] = useState<string>(() => prefs.get('ob-left') || 'orders');
   const [leftOpen, setLeftOpen] = useState(() => prefs.get('ob-left-open') !== '0');
   const [rightOpen, setRightOpen] = useState(() => prefs.get('ob-right-open') === '1');
+  const [labels, setLabels] = useState(() => prefs.get('ob-labels') !== '0');
   const [flat, setFlat] = useState(false);
   const [mPanel, setMPanel] = useState<'left' | 'right'>('left');
   const [hover, setHover] = useState<{ r: number; x: number; y: number } | null>(null);
@@ -347,6 +349,7 @@ export function Play() {
 
       <main className="stagewrap">
         <GlobeHost onReady={(v) => {
+          v.setLabels(labels);
           g.current = v;
           v.setMine(n.id);
           v.setWorld(world.owner, world.nations, world.units);
@@ -385,6 +388,11 @@ export function Play() {
           <button className="zoom" title="Zoom out" aria-label="Zoom out" onClick={() => g.current?.camera.position.multiplyScalar(1.15)}><Icon name="minus" /></button>
           <span className="div" />
           <button title={flat ? 'Globe (F)' : 'Flat map (F)'} aria-label={flat ? 'Show globe' : 'Show flat map'} onClick={toggleFlat}><Icon name={flat ? 'globe' : 'map'} /></button>
+          <button title={labels ? 'Hide map labels' : 'Show map labels'} aria-label="Map labels" aria-pressed={labels} onClick={()=>{
+            g.current?.setLabels(!labels);
+            prefs.set('ob-labels',labels?'0':'1');
+            setLabels(!labels);
+          }}><Tags size={18}/></button>
           <button title="Back to my homeland" aria-label="Back to my homeland" onClick={() => n.home[0] !== undefined && g.current?.flyTo(n.home[0], 2.4)}><Icon name="home" /></button>
           <span className="div" />
           <button title="Map key and shortcuts" aria-label="Map key and shortcuts" className={help ? 'on' : ''} onClick={() => setHelp(!help)}><Icon name="info" /></button>
@@ -491,7 +499,7 @@ export function Play() {
       <aside className={`rail right ${rightOpen ? '' : 'closed'}`}>
         <div className="railtabs">
           <button className="collapse" onClick={() => setRightOpen(!rightOpen)} aria-label={rightOpen ? 'Collapse chat' : 'Open chat'}><Icon name={rightOpen ? 'chev-right' : 'chat'} size={16} /></button>
-          <button className="on"><Icon name="chat" size={14} />Diplomacy{my.unread > 0 && <span className="pill" style={{ marginLeft: 4, color: 'var(--oxblood)' }}>{my.unread}</span>}</button>
+          <button className="on" onClick={()=>setRightOpen(!rightOpen)}><Icon name="chat" size={14} />Diplomacy{my.unread > 0 && <span className="pill" style={{ marginLeft: 4, color: 'var(--oxblood)' }}>{my.unread}</span>}</button>
         </div>
         <div className="railbody"><Chat myId={n.id} openDm={openDm} onOpened={() => setOpenDm(null)} /></div>
       </aside>

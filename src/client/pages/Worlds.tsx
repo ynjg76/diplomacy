@@ -30,10 +30,10 @@ export function Worlds() {
   }
   return <><TopNav/><main className="directory">
     <h1>Your worlds</h1>
-    {!me ? <a href="#/login">Log in to choose a world</a> : <>
+    {!me ? <div className="signedOut"><h2>Play with friends</h2><p>Join Veyra, host a private world or enter an invitation code after signing in.</p><a className="btn primary" href="#/login">Log in</a> <a className="btn" href="#/signup">Create an account</a></div> : <>
       <p>Each world has its own nations, messages and clock. You can rule one nation in each.</p>
       {error && <p role="alert" className="error">{error}</p>}
-      {[{id:'',name:'Veyra',members:0,day:0,invite:''}, ...rooms].map(r =>
+      <div className="roomLayout"><section><h2>Games</h2>{[{id:'',name:'Veyra',members:0,day:0,invite:''}, ...rooms].map(r =>
         <article key={r.id}>
           <div><h3>{r.name}</h3>
           {r.id ? 'Day '+r.day+' · '+r.members+' joined' : 'Public world'}
@@ -45,11 +45,11 @@ export function Worlds() {
           </details>}</div>
           <button className="btn primary" onClick={()=>enter(r.id)}>Enter</button>
         </article>)}
-      {available && !api.demo && ['Create a world','Join by code'].map((label,i)=>
+      </section><aside>{available && !api.demo && ['Create a world','Join by code'].map((label,i)=>
         <form key={label} onSubmit={e=>{e.preventDefault(); submit(i?'joinWorld':'createWorld',String(new FormData(e.currentTarget).get('value')));}}>
           <label>{label}<input name="value" required maxLength={48} placeholder={i?'Invitation code':'Private world name'}/></label>
           <button disabled={busy} className="btn">{i?'Join':'Create'}</button>
-        </form>)}
+        </form>)}</aside></div>
     </>}
   </main></>;
 }

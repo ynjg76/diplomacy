@@ -115,11 +115,11 @@ To start the world over, stop the server and delete `data/world.json`.
 
 ## What works
 
-- **Landing page** with the live globe showing today's real borders and units, a countdown to the tick, live counts and the latest chronicle headlines.
+- **Lobby** with an interactive globe, turn clock, nation standings, recent dispatches and four replayable order examples.
 - **Accounts**: Supabase Auth on the hosted site (email + password with confirmation and reset emails; Google and Discord ready to switch on); new players pick a ruler's name. Without Supabase settings the server falls back to its own accounts (scrypt-hashed passwords, httpOnly cookie).
 - **Found a nation**: seven cultures, starting spots offered in your culture's homeland and kept away from other nations, preset or custom name, motto, colour, and a flag built from heraldic parts (division, tinctures, charge).
 - **The planet**: about 2,200 regions generated from a seed (land, sea, coasts, ice caps, terrain, ~190 holdings, five continents plus isles, seven culture homelands), with generated names and lore lines. Borders are domain-warped so coasts look natural.
-- **3D globe and flat atlas map** (press F): painted atlas texture with hatched mountains, stippled forests and coastal contour lines; watercolour territory washes; ink borders; region labels that appear as you zoom; carved-token units; order arrows; soft day–night terminator.
+- **3D globe and flat atlas map** (press F): painted atlas texture with hatched mountains, stippled forests and coastal contour lines; watercolour territory washes; ink borders; region labels that appear as you zoom; flat unit markers; order arrows; soft day–night terminator.
 - **Orders, two clicks**: click your unit, click a glowing target. Radial menu for Hold / Move / Support / Convoy; drag a unit onto a neighbour to move; keyboard (N next unit, H M S C, Z undo, Esc, F, Space to seal). Orders save automatically and are re-validated on the server.
 - **Rules engine**: deterministic adjudication with supports, support cutting, head-to-head battles, circular movement, convoys (multi-fleet chains, disruption), self-dislodgement protection, and convoy-paradox backup rule. 18 tests.
 - **Daily tick** for the whole world: retreats resolved in the same tick (your standing preference, else toward home), holdings change hands, Muster Day every 7th day (build queue at home holdings or automatic; excess units disbanded farthest from home), fallen nations, dormancy after 7 days without orders (land becomes free cities), 3-day newcomer protection.
@@ -127,7 +127,7 @@ To start the world over, stop the server and delete `data/world.json`.
 - **Computer-run nations** keep the world moving while it fills up.
 - **Diplomacy**: world channel, continent channels, direct messages, coalitions (found, invite, accept, leave publicly) with their own chat.
 - **History tab** with each day's battle report and a **replay** that animates the day's moves on the map. **Chronicle** page, **nation pages** (holdings over time, conquests and losses), **rules** page.
-- Design: parchment and ink palette, Fraunces / Source Sans 3 / IBM Plex Mono bundled locally, hand-drawn SVG icon set, wax-seal "orders sealed" toggle.
+- **Interface** with locally bundled Manrope, Lucide controls, flat unit symbols and accessible Radix lesson tabs.
 
 ## Defaults I chose (change any of them)
 

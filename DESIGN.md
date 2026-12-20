@@ -4,14 +4,16 @@ The map carries the colour and detail of a printed atlas. White margins, dark in
 
 ## Hierarchy
 
-- The landing page introduces the central decision with a defended city and a neighbour’s promise. Keep the live globe visible beside the invitation to play. Stack it above the headline on phones.
+- The lobby puts world selection, live standings and the turn clock first. The practice board lets players replay four orders before signing up. Keep the live globe visible beside the invitation to play. Stack it above the headline on phones.
 - The directory separates public play, existing memberships, creation and joining. Show invitation codes only to admins. Treat them as private information.
 - During play, keep the clock, nation and seal action visible. Start with the map and orders open. Keep chat available in a collapsible rail. On phones, share one lower panel between chat and game controls.
 - Order previews describe one scenario. State the assumption that other players hold, show conflicting orders next to the affected unit and keep actual outcomes in history.
 
 ## Visual language
 
-Use Fraunces for page titles, Source Sans 3 for controls and IBM Plex Mono for clocks and shortcuts. Use dark teal for primary actions, pale teal for selections and warm orange for forecast notices and focus outlines. Pair colour with text. Keep corners small and reserve shadows for elements floating over the map.
+Use Manrope for page titles and controls and IBM Plex Mono for clocks and shortcuts. Use cobalt for primary actions, pale blue for selections and warm orange for forecast notices and focus outlines. Pair colour with text. Keep corners small and reserve shadows for elements floating over the map.
+
+Use text labels for navigation and flat symbols for units and orders. Keep backgrounds plain. Use Lucide for utility actions and the Radix tabs component for the lesson selector. The globe displays actual game data. Pause rendering offscreen and respect reduced motion.
 
 ## Review
 

@@ -2,6 +2,7 @@ import { Worlds } from './pages/Worlds';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './interface.css';
 import { makeApi, rasterFor, type Api } from './api.ts';
 import type { GameMap } from '../shared/mapgen.ts';
 import { AppProvider, useApp, useRoute } from './state.tsx';

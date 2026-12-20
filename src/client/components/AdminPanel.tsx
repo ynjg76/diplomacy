@@ -34,7 +34,7 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
   return (
     <div className="admin-panel card" role="dialog" aria-label="Admin tools">
       <div className="admin-head">
-        <div><div className="eyebrow">Admin tools</div><h3>Testing controls</h3></div>
+        <div style={{flex:1}}><div className="eyebrow">Administrator</div><h3>World controls</h3></div>
         <button className="btn small ghost" onClick={onClose} aria-label="Close admin tools"><Icon name="x" size={14} /></button>
       </div>
       {!ov ? <p className="muted">Loading…</p> : (

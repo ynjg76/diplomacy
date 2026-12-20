@@ -53,11 +53,11 @@ export function Found() {
       <TopNav />
       <div className="found">
         <div className="side">
-          <h2>Found a nation in {world?.name}</h2>
+          <div className="foundTitle"><div>{world?.name}<h2>Found a nation</h2></div></div>
           <div className="step"><span className="n">1</span><h3>Culture</h3></div>
           <div className="cultures">
             {CULTURES.map((x) => (
-              <button key={x.id} className={`culture ${x.id === culture ? 'on' : ''}`} onClick={() => { setCulture(x.id); pickColor(x.pigment); }}>
+              <button key={x.id} aria-pressed={x.id===culture} className={`culture ${x.id === culture ? 'on' : ''}`} onClick={() => { setCulture(x.id); pickColor(x.pigment); }}>
                 <b>{x.name}</b><small>{x.homeland}. {x.feel}.</small>
               </button>
             ))}
@@ -66,7 +66,7 @@ export function Found() {
           {spots.length === 0 ? <p className="muted">No free land left for this culture. Try another.</p> : (
             <div className="spots">
               {spots.map((s) => (
-                <button key={s.region} className={`spot ${spot?.region === s.region ? 'on' : ''}`} onClick={() => setSpot(s)}>
+                <button key={s.region} aria-pressed={spot?.region===s.region} className={`spot ${spot?.region === s.region ? 'on' : ''}`} onClick={() => setSpot(s)}>
                   <span><b style={{ fontFamily: 'var(--serif)' }}>{s.name}</b><br /><small className="muted">{map.regions[s.region].continent} · {s.holdings.map((h) => map.regions[h].name).slice(1).join(', ')}</small></span>
                   {s.frontier && <span className="pill">frontier</span>}
                 </button>

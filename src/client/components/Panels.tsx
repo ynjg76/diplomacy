@@ -165,7 +165,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
       <label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option>Holdings</option><option>Units</option><option>Name</option></select></label>
       {!list.length && <p>No matching nations.</p>}
       {list.map((n) => (
-        <div key={n.id} className={`nationrow ${n.id === myId ? 'me' : ''}`} style={{ ['--nc' as any]: n.color }}>
+        <div key={n.id} className={`nationrow roster ${n.id === myId ? 'me' : ''}`} style={{ ['--nc' as any]: n.color }}>
           <Flag flag={n.flag} width={30} />
           <span className="grow">
             <b><span className="ndot" aria-hidden /><a href={`#/nation/${n.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{n.name}</a>{n.id === myId && <span className="pill you">You</span>}</b>
@@ -182,7 +182,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
               {mine && !n.coalition && <button className="btn small ghost" onClick={() => run('inviteToCoalition', { nation: n.id }, `Invitation sent to ${n.name}.`)}>Invite</button>}
             </span>
           )}
-          <button className="btn small ghost" title="Show on map" onClick={() => n.home[0] !== undefined && onLocate(n.home[0])}><Icon name="globe" size={14} /></button>
+          <button className="btn small ghost" aria-label={`Locate ${n.name}`} title="Show on map" onClick={() => n.home[0] !== undefined && onLocate(n.home[0])}><Icon name="globe" size={14} /></button>
         </div>
       ))}
     </div>
@@ -194,7 +194,7 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
   const [reports, setReports] = useState<DayReport[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   useEffect(() => { api.call<DayReport[]>('reports', { from: 0 }).then((r) => { setReports(r.slice().reverse()); setOpen(r.length ? r[r.length - 1].day : null); }); }, [world?.day]);
-  if (!reports.length) return <p className="muted">No days have resolved yet. After the first tick, each day’s battle report appears here.</p>;
+  if (!reports.length) return <div className="quiet"><h3>No reports yet</h3><p>After the turn ends, replay each move and see how your orders resolved.</p></div>;
   return (
     <div>
       {replay && <button className="btn small" style={{ marginBottom: '0.6rem' }} onClick={() => onReplay(null)}>Back to today</button>}
@@ -203,10 +203,10 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
         const lost = r.dislodged.filter((d) => d.unit.nation === myId);
         return (
           <div key={r.day} className="daycard">
-            <header onClick={() => setOpen(open === r.day ? null : r.day)}>
+            <button className="daySummary" aria-expanded={open === r.day} onClick={() => setOpen(open === r.day ? null : r.day)}>
               <span>Day {r.day}{r.muster ? ' · Muster' : ''}</span>
               <span className="muted" style={{ fontWeight: 400, fontSize: '0.8rem' }}>{new Date(r.resolvedAt).toLocaleDateString()}</span>
-            </header>
+            </button>
             {open === r.day && (
               <>
                 <ul>{r.headlines.map((h, i) => <li key={i}>{h}</li>)}</ul>
@@ -234,7 +234,7 @@ export function RegionTab({ region, locate }: { region: number | null; locate: (
     {matches.map(r=><button className="btn small" key={r.id} onClick={()=>{locate(r.id);setQuery('');}}>{r.name} · {r.continent}</button>)}
     {query.trim() && !matches.length && <p>No region found.</p>}
   </div>;
-  if (region === null || !world) return <>{search}<p>Select a region on the map or search by name.</p></>;
+  if (region === null || !world) return <>{search}<div className="quiet"><h3>Inspect a region</h3><p>Select a region on the map or search by name to see its borders and defences.</p></div></>;
   const r = map.regions[region];
   const owner = world.nations.find((n) => n.id === world.owner[region]);
   const unit = world.units.find((u) => u.region === region);

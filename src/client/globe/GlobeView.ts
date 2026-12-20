@@ -172,7 +172,9 @@ const frag = /* glsl */ `
     if (uFlat < 0.5) {
       float d = dot(normalize(vNormalW), normalize(uSun));
       float l = smoothstep(-0.3, 0.45, d);
-      col *= mix(0.62, 1.06, l);
+      col *= mix(0.74, 1.025, l);
+      float facing = max(dot(normalize(vNormalW), normalize(cameraPosition)), 0.0);
+      col = mix(col, vec3(0.58, 0.77, 1.0), pow(1.0-facing, 3.0)*0.66);
       col += vec3(0.04, 0.03, 0.0) * smoothstep(0.2, 1.0, d);
     }
     fragColor = vec4(col, 1.0);
@@ -205,6 +207,13 @@ export class GlobeView {
   private hiTex: THREE.DataTexture;
   private mat: THREE.ShaderMaterial;
   private raf = 0;
+  private visible = true;
+  private visibility = new IntersectionObserver(([entry]) => { this.visible = entry.isIntersecting; });
+  private motion = matchMedia('(prefers-reduced-motion: reduce)');
+  setLabels(enabled: boolean) {
+    this.showLabels = enabled;
+    this.labelDirty = true;
+  }
   private t0 = performance.now();
   private units: Unit[] = [];
   private colors = new Map<number, string>();
@@ -304,6 +313,7 @@ export class GlobeView {
     this.bindPointer(opts.interactive !== false);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
+    this.visibility.observe(el);
     this.resize();
     this.loop();
   }
@@ -463,12 +473,9 @@ export class GlobeView {
     x.scale(2, 2);
     x.lineJoin = 'round'; x.lineCap = 'round';
     const ink = '#16202b', paper = '#ffffff';
-    // soft drop shadow so tokens sit on the map
-    x.fillStyle = 'rgba(22,32,43,0.25)';
-    x.beginPath(); x.ellipse(48, 86, 22, 6, 0, 0, Math.PI * 2); x.fill();
-    if (mine) { // a bright ring under the player's own tokens
-      x.fillStyle = 'rgba(255,255,255,0.95)'; x.strokeStyle = '#c2933a'; x.lineWidth = 4;
-      x.beginPath(); x.ellipse(48, 84, 30, 9, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+    if (mine) {
+      x.strokeStyle = '#c2933a'; x.lineWidth = 4;
+      x.beginPath(); x.arc(48, 47, 44, 0, Math.PI * 2); x.stroke();
     }
     if (kind === 'legion') {
       x.beginPath();
@@ -622,13 +629,14 @@ export class GlobeView {
   }
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
-    const t = (performance.now() - this.t0) / 1000;
+    if (!this.visible) return;
+    const t = this.motion.matches ? 0 : (performance.now() - this.t0) / 1000;
     this.mat.uniforms.uTime.value = t;
     // slow sun drift for the day-night terminator
     const a = t * 0.02 + 0.8;
     this.mat.uniforms.uSun.value.set(Math.cos(a) * 1.2, 0.35, Math.sin(a) * 1.2);
     if (this.fly) {
-      const k = Math.min(1, (performance.now() - this.fly.t0) / 900);
+      const k = this.motion.matches ? 1 : Math.min(1, (performance.now() - this.fly.t0) / 900);
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       if (this.flat) {
         const p = this.fly.from.clone().lerp(this.fly.to, e);
@@ -671,8 +679,9 @@ export class GlobeView {
   private drawLabels(dist: number) {
     const ctx = this.labels.getContext('2d')!;
     const dpr = this.labels.width / Math.max(1, this.labels.clientWidth);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.resetTransform();
     ctx.clearRect(0, 0, this.labels.width, this.labels.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!this.showLabels) return;
     const level = this.flat ? (dist > 2.6 ? 0 : dist > 1.3 ? 1 : 2) : dist > 2.9 ? 0 : dist > 1.9 ? 1 : 2;
     const boxes: number[][] = [];
@@ -683,15 +692,15 @@ export class GlobeView {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.miterLimit = 2;
     // White halo under dark type keeps every name readable on land, sea and nation colours alike.
-    const SANS = '"Source Sans 3", "Segoe UI", system-ui, sans-serif';
-    const SERIF = '"Fraunces Variable", Georgia, serif';
+    const SANS = '"Manrope Variable", "Segoe UI", system-ui, sans-serif';
+    const SERIF = SANS;
     const draw = (text: string, x: number, y: number, font: string, color: string, spacing: number, halo = 'rgba(255,255,255,0.92)') => {
       ctx.font = font;
       (ctx as any).letterSpacing = spacing + 'px';
       const m = ctx.measureText(text);
       const w = m.width + 10, h = 16;
       if (!fits(x - w / 2, y - h / 2, w, h)) return;
-      ctx.lineWidth = halo.startsWith('rgba(255') ? 4 : 2.5; ctx.strokeStyle = halo;
+      ctx.lineWidth = halo.startsWith('rgba(255') ? 3 : 2; ctx.strokeStyle = halo;
       ctx.strokeText(text, x, y);
       ctx.fillStyle = color; ctx.fillText(text, x, y);
     };
@@ -721,19 +730,19 @@ export class GlobeView {
       for (const [name, p] of this.continentCentres()) {
         const s = this.project(p);
         const sea = name.startsWith('the');
-        if (s) draw(name.replace(/^the /, ''), s.x, s.y, sea ? `italic 500 16px ${SERIF}` : `700 14px ${SANS}`, sea ? 'rgba(244,248,251,0.95)' : '#16202b', sea ? 0.4 : 1.5, sea ? 'rgba(28,56,80,0.35)' : undefined);
+        if (s && !sea) draw(name.replace(/^the /, ''), s.x, s.y, sea ? `600 12px ${SERIF}` : `800 12px ${SANS}`, sea ? 'rgba(244,248,251,0.95)' : '#16202b', sea ? 0.4 : 1.5, sea ? 'rgba(28,56,80,0.35)' : undefined);
       }
       return;
     }
     // holdings first so they win the collision test, then the rest
     const regions = this.map.regions
-      .filter((r) => r.type !== 'ice' && (level === 2 || r.holding || (r.type === 'sea' && r.terrain === 'deep' && r.id % 5 === 0)))
+      .filter((r) => r.type !== 'ice' && (level === 2 || r.holding || (r.type === 'sea' && r.terrain === 'deep' && r.id % 11 === 0)))
       .sort((a, b) => Number(b.holding) - Number(a.holding));
     for (const r of regions) {
       const s = this.project(this.posLL(r.lat, r.lon, 0.003));
       if (!s) continue;
       if (r.type === 'land') draw(r.name, s.x, s.y + 15, `${r.holding ? 700 : 600} ${r.holding ? 12.5 : 11.5}px ${SANS}`, r.holding ? '#16202b' : '#2d3946', 0.2);
-      else draw(r.name, s.x, s.y, `italic 450 12.5px ${SERIF}`, 'rgba(240,246,250,0.9)', 0.3, 'rgba(28,56,80,0.3)');
+      else draw(r.name, s.x, s.y, `600 11px ${SERIF}`, 'rgba(240,246,250,0.9)', 0.3, 'rgba(28,56,80,0.3)');
     }
   }
   private project(p: THREE.Vector3): { x: number; y: number } | null {
@@ -787,6 +796,7 @@ export class GlobeView {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    this.visibility.disconnect();
     this.controls.dispose();
     this.renderer.dispose();
     this.el.innerHTML = '';
