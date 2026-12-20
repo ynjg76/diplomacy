@@ -1,7 +1,7 @@
 # Dominion
 
 A browser strategy game of negotiation and simultaneous orders, set on **Veyra**, an invented planet you can spin in 3D.
-Everyone plays in **one persistent shared world**. Players found a nation, talk with their neighbours, write secret orders,
+Players can enter public Veyra or host private worlds on the same geography. Players found a nation, talk with their neighbours, write secret orders,
 and once a day every order on the planet resolves at the same moment. No dice.
 
 This is a working prototype of the plan in the project's plan doc. The game is called Dominion (renamed from the working title Oathbound; the database schema and Supabase project keep the old name). "Veyra" is a placeholder world name.
@@ -16,7 +16,7 @@ npm run build      # builds the website into dist/
 npm start          # serves game + website on http://localhost:8787
 ```
 
-Open <http://localhost:8787>, click **Join the world**, create an account and found a nation.
+Open <http://localhost:8787>, create an account and select **Worlds**. Enter public Veyra, create a private world, or paste an invitation code. Hosts can share a code from **Invite players**. Each tab remembers its own selection.
 The **first account** created on a new world becomes its admin.
 
 For development with hot reload (website on :5173, API on :8787):
@@ -34,6 +34,14 @@ Other commands:
 | `npm run build:map` | Regenerate `src/client/public/map.json` after changing the map generator |
 | `npm run typecheck` | TypeScript check of everything |
 | `npm run build:demo` | Single-file offline demo in `dist-demo/index.html` (the whole game runs in the browser, saved in localStorage) |
+
+### Private worlds and forecasts
+
+Each account can host up to ten private games. The host starts as admin. Private games start without bots. Codes are reusable and grant membership to anyone who has one. Members must sign in. The offline demo remains single-world.
+
+The original database is the account directory and public game. Private game snapshots including messages and reports live in its optional `rooms` array. This preserves existing saves and requires no SQL change. All games share the root write lock on Edge, so monitor snapshot size and contention before scaling. Deploy the client and Edge Function together.
+
+A regional event is scheduled 5–14 days after the previous one. The orders panel shows a two-day warning. A meteor, tornado, hurricane, blizzard or tsunami forces units in 1–3 regions to hold for one resolution. Combat and captures still proceed normally.
 
 ### Testing the daily tick
 
@@ -112,7 +120,7 @@ To start the world over, stop the server and delete `data/world.json`.
 - **Found a nation**: seven cultures, starting spots offered in your culture's homeland and kept away from other nations, preset or custom name, motto, colour, and a flag built from heraldic parts (division, tinctures, charge).
 - **The planet**: about 2,200 regions generated from a seed (land, sea, coasts, ice caps, terrain, ~190 holdings, five continents plus isles, seven culture homelands), with generated names and lore lines. Borders are domain-warped so coasts look natural.
 - **3D globe and flat atlas map** (press F): painted atlas texture with hatched mountains, stippled forests and coastal contour lines; watercolour territory washes; ink borders; region labels that appear as you zoom; carved-token units; order arrows; soft day–night terminator.
-- **Orders, two clicks**: click your unit, click a glowing target. Radial menu for Hold / Move / Support / Convoy; drag a unit onto a neighbour to move; keyboard (Tab next unit, H M S C, Z undo, Esc, F, Space to seal). Orders save automatically and are re-validated on the server.
+- **Orders, two clicks**: click your unit, click a glowing target. Radial menu for Hold / Move / Support / Convoy; drag a unit onto a neighbour to move; keyboard (N next unit, H M S C, Z undo, Esc, F, Space to seal). Orders save automatically and are re-validated on the server.
 - **Rules engine**: deterministic adjudication with supports, support cutting, head-to-head battles, circular movement, convoys (multi-fleet chains, disruption), self-dislodgement protection, and convoy-paradox backup rule. 18 tests.
 - **Daily tick** for the whole world: retreats resolved in the same tick (your standing preference, else toward home), holdings change hands, Muster Day every 7th day (build queue at home holdings or automatic; excess units disbanded farthest from home), fallen nations, dormancy after 7 days without orders (land becomes free cities), 3-day newcomer protection.
 - **Free cities**: every unowned holding starts with a strength-1 garrison that must be beaten with a supported attack.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp, type MyState, type WorldView } from '../state.tsx';
 import { Flag, Icon } from './Art.tsx';
-import type { Order, Unit } from '../../shared/engine.ts';
+import { adjudicate, type Order, type Unit } from '../../shared/engine.ts';
 import type { DayReport, Standing } from '../../shared/game.ts';
 import { adjacentFor } from '../../shared/mapgen.ts';
 import { orderWarnings } from '../../shared/rules.ts';
@@ -31,6 +31,21 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
   const freeHomes = n.home.filter((h) => world.owner[h] === n.id);
   const balance = my.musterBalance ?? 0;
   const done = units.filter((u) => orders.has(u.region)).length;
+  const event = world.weather;
+  const frozen = new Set(event?.day === world.day ? event.regions : []);
+  const plan = [...orders.values()].filter(o => !frozen.has(o.unit));
+  const simulation = adjudicate(map, world.units.map(u => ({...u})), plan);
+  function preview(o: Order) {
+    if (frozen.has(o.unit)) return 'Forced hold this turn due to ' + event?.kind + '.';
+    const result = simulation.results.find(r => r.order.unit === o.unit);
+    if (o.kind === 'move') {
+      const strength = 1 + plan.filter(s => s.kind === 'support' && s.target === o.unit && s.to === o.to).length;
+      return 'Planned strength ' + strength + (result?.success && result.order.kind === "move" ? ' · Advances if others hold. A rival move or cut support could stop it.' : ' · Blocked if others hold. Check support and the route.');
+    }
+    if (o.kind === 'hold') return 'Defends here. An attacker must beat your defence to force a retreat.';
+    if (o.kind === 'support') return 'Adds one strength if the orders match. An attack here can cut support.';
+    return 'The legion must order the crossing. Losing a fleet can break the route.';
+  }
   const warnings = orderWarnings(map, n.id, world.units, orders);
   return (
     <div className="orders-panel">
@@ -42,6 +57,8 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
         </div>
       </header>
       {units.length > 0 && <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={units.length} aria-valuenow={done} aria-label="Units with orders"><span style={{ width: `${(done / units.length) * 100}%`, background: n.color }} /></div>}
+      {event && <p className="forecast">{event.kind} · Day {event.day}<br/>Units starting in {event.regions.map(name).join(', ')} must hold that turn.</p>}
+      <p className="muted">Select a unit, then a highlighted region. Previews assume other nations hold. Their orders are secret.</p>
       <ul className="olist">
         {units.map((u) => {
           const o = orders.get(u.region);
@@ -52,6 +69,7 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
                 <span className="body">
                   <b>{cap(u.type)} in {name(u.region)}</b>
                   <span className="ord">{o ? <><Icon name={o.kind} size={14} />{text(o)}</> : <span className="muted">No order yet, will hold</span>}</span>
+                  {o && <span className="outcome">{preview(o)}</span>}
                   {warnings.has(u.region) && <span className="owarn" role="note">{warnings.get(u.region)}</span>}
                 </span>
               </button>
@@ -114,12 +132,13 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
   const { api, world, refreshWorld, toast } = useApp();
   const [invites, setInvites] = useState<{ id: number; name: string }[]>([]);
   const [coName, setCoName] = useState('');
+  const [sort, setSort] = useState("Holdings");
   const [filter, setFilter] = useState('');
   useEffect(() => { api.call<any>('myInvites').then(setInvites).catch(() => {}); }, [world?.day]);
   if (!world) return null;
   const mine = world.coalitions.find((c) => c.members.includes(myId));
   const run = async (m: string, a: any, ok: string) => { try { await api.call(m, a); await refreshWorld(); setInvites(await api.call('myInvites')); toast(ok); } catch (e: any) { toast(e.message); } };
-  const list = world.nations.filter((n) => n.status === 'active' && n.name.toLowerCase().includes(filter.toLowerCase())).sort((a, b) => Number(b.id === myId) - Number(a.id === myId) || b.holdings - a.holdings);
+  const list = world.nations.filter((n) => n.status === 'active' && [n.name, n.ownerName, cultureById(n.culture)?.name].join(' ').toLowerCase().includes(filter.trim().toLowerCase())).sort((a, b) => Number(b.id === myId) - Number(a.id === myId) || (sort === "Name" ? a.name.localeCompare(b.name) : sort === "Units" ? b.units - a.units : b.holdings - a.holdings));
   return (
     <div>
       <h3>Coalition</h3>
@@ -140,9 +159,11 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
       ))}
       <hr className="rule" />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
-        <h3>Nations of Veyra</h3>
-        <input placeholder="Search" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ width: 120, padding: '0.3rem 0.5rem' }} aria-label="Search nations" />
+        <h3>Nations ({list.length})</h3>
+        <input placeholder="Nation or ruler" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ width: 120, padding: '0.3rem 0.5rem' }} aria-label="Search nations" />
       </div>
+      <label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option>Holdings</option><option>Units</option><option>Name</option></select></label>
+      {!list.length && <p>No matching nations.</p>}
       {list.map((n) => (
         <div key={n.id} className={`nationrow ${n.id === myId ? 'me' : ''}`} style={{ ['--nc' as any]: n.color }}>
           <Flag flag={n.flag} width={30} />
@@ -204,16 +225,23 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
   );
 }
 
-export function RegionTab({ region }: { region: number | null }) {
+export function RegionTab({ region, locate }: { region: number | null; locate: (id:number)=>void }) {
   const { map, world } = useApp();
-  if (region === null || !world) return <p className="muted">Click any region on the map to read about it.</p>;
+  const [query,setQuery] = useState('');
+  const matches = query.trim() ? map.regions.filter(r=>r.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0,8) : [];
+  const search = <div className="lookup">
+    <input type="search" aria-label="Find region" placeholder="Find a region…" value={query} onChange={e=>setQuery(e.target.value)}/>
+    {matches.map(r=><button className="btn small" key={r.id} onClick={()=>{locate(r.id);setQuery('');}}>{r.name} · {r.continent}</button>)}
+    {query.trim() && !matches.length && <p>No region found.</p>}
+  </div>;
+  if (region === null || !world) return <>{search}<p>Select a region on the map or search by name.</p></>;
   const r = map.regions[region];
   const owner = world.nations.find((n) => n.id === world.owner[region]);
   const unit = world.units.find((u) => u.region === region);
   const un = unit ? world.nations.find((n) => n.id === unit.nation) : null;
   return (
     <div>
-      <h2 className="region-name">{r.name}</h2>
+      {search}<h2 className="region-name">{r.name}</h2>
       <p className="region-meta">{r.type === 'sea' ? r.continent : `${r.continent}${r.culture ? `, ${cultureById(r.culture).name} lands` : ''}`}</p>
       <p style={{ fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{r.lore}</p>
       <table style={{ width: '100%', fontSize: '0.9rem', borderCollapse: 'collapse' }}>
@@ -222,7 +250,7 @@ export function RegionTab({ region }: { region: number | null }) {
           <tr><td className="muted">Holding</td><td>{r.holding ? 'Yes, it feeds one unit' : 'No'}</td></tr>
           {r.type === 'land' && <tr><td className="muted">Owner</td><td>{owner ? <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Flag flag={owner.flag} width={20} />{owner.name}</span> : r.holding ? 'Free city' : 'Nobody'}</td></tr>}
           <tr><td className="muted">Unit</td><td>{unit ? (unit.nation === 0 ? 'Free-city garrison (strength 1)' : `${cap(unit.type)} of ${un?.name}`) : 'None'}</td></tr>
-          <tr><td className="muted" style={{ verticalAlign: 'top' }}>Borders</td><td>{r.adj.map((a) => map.regions[a].name).join(', ')}</td></tr>
+          <tr><td className="muted" style={{ verticalAlign: 'top' }}>Borders</td><td>{r.adj.map(a => <button className="btn small ghost" key={a} onClick={()=>locate(a)}>{map.regions[a].name}</button>)}</td></tr>
         </tbody>
       </table>
     </div>

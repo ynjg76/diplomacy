@@ -119,7 +119,7 @@ const frag = /* glsl */ `
       float stretch = 1.0 / max(0.15, cos(lat));
       float dd = texture(uDist, uv).r / sqrt(stretch);
       float fd = max(fwidth(dd), 1e-4);
-      col = mix(col, vec3(0.74, 0.84, 0.88), 0.32 * (1.0 - smoothstep(0.0, 2.6, dd)));
+      col = mix(col, vec3(0.73, 0.98, 0.92), 0.52 * (1.0 - smoothstep(0.0, 4.6, dd)));
       for (int k = 0; k < 3; k++) {
         float c = k == 0 ? 3.2 : k == 1 ? 7.5 : 13.0;
         float a = 1.0 - smoothstep(0.42 - fd, 0.42 + fd, abs(dd - c));
@@ -155,10 +155,10 @@ const frag = /* glsl */ `
         col = mix(col, ink, 0.7 * c);
       } else if (k1 > 0.5 && k2 > 0.5) {
         float c = 1.0 - smoothstep(0.0, 0.9, epx);
-        col = mix(col, ink, (0.16 + 0.14 * uDetail) * c);
+        col = mix(col, ink, (0.24 + 0.18 * uDetail) * c);
       } else if (k1 == 0.0 && k2 == 0.0) {
         float c = 1.0 - smoothstep(0.0, 0.9, epx);
-        col = mix(col, vec3(0.2, 0.3, 0.38), (0.05 + 0.1 * uDetail) * c);
+        col = mix(col, vec3(0.2, 0.3, 0.38), (0.12 + 0.17 * uDetail) * c);
       }
     }
     // highlights: legal targets pulse, selection glows

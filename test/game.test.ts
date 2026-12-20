@@ -117,3 +117,36 @@ describe('game service', () => {
     expect(na.id).not.toBe(nb.id);
   });
 });
+
+it('keeps membership, invitation rights and clocks separate across worlds', async () => {
+  const {g, db} = makeGame();
+  const a = await g.signup(undefined,{username:'Ada',email:'ada@x.io',password:'password1'});
+  const b = await g.signup(undefined,{username:'Bob',email:'bob@x.io',password:'password2'});
+  const {id:roomId} = await g.call('createWorld',a.token,{name:'East'});
+  const [{invite}] = await g.call('listWorlds',a.token,{});
+  expect(invite).toBeTruthy();
+  await expect(g.call('world',b.token,{roomId})).rejects.toThrow();
+  await expect(g.call('joinWorld',b.token,{invite:'no'})).rejects.toThrow();
+  await g.call('joinWorld',b.token,{invite});
+  await g.call('joinWorld',b.token,{invite});
+  expect((await g.call('listWorlds',b.token,{}))[0]).toMatchObject({members:2,invite:undefined});
+  await expect(g.call('resolveNow',b.token,{roomId})).rejects.toThrow();
+  await g.call('resolveNow',a.token,{roomId});
+  expect((await g.call('world',b.token,{roomId})).day).toBe(2);
+  expect(db.world.day).toBe(1);
+});
+
+it('uses edits submitted at seal time, respects weather and rejects stale saves', async () => {
+  const {g, db} = makeGame();
+  const {token} = await g.signup(undefined,{username:'Ada',email:'ada@x.io',password:'password1'});
+  const spot = g.startSpots(token,{culture:'keshi'})[0];
+  const {nation} = g.found(token,{culture:'keshi',region:spot.region,name:'Testland',color:'#aa3333',flag});
+  const units = db.world.units.filter(u => u.nation === nation.id);
+  const orders = units.map(u=>({kind:'move' as const,unit:u.region,to:moveTargets(map,u,db.world.units)[0]}));
+  db.weather = {day:1,kind:'Meteor',center:orders[0].unit,regions:[orders[0].unit]};
+  expect(g.setReady(token,{day:1,ready:true,orders}).resolved).toBe(1);
+  const results = db.reports[0].results;
+  expect(results.find(r=>r.order.unit===orders[0].unit)?.order.kind).toBe('hold');
+  expect(results.find(r=>r.order.unit===orders[1].unit)?.order.kind).toBe('move');
+  expect(()=>g.setOrders(token,{day:1,orders})).toThrow(/day has changed/);
+});

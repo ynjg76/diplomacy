@@ -23,7 +23,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
       await refreshMe();
       if (r.me?.needsName) { go('/name'); return; }
       toast(mode === 'signup' ? `Welcome to Veyra, ${r.me.username}.` : `Welcome back, ${r.me.username}.`);
-      go(r.me.nationId ? '/play' : '/found');
+      go(api.demo ? '/play' : '/worlds');
     } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   };
   const reset = async () => {
@@ -41,7 +41,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
             <button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => go('/signup')}>Sign up</button>
             <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => go('/login')}>Log in</button>
           </div>
-          <h2>{mode === 'signup' ? 'Take your oath' : 'Return to Veyra'}</h2>
+          <h2>{mode === 'signup' ? 'Create an account' : 'Log in'}</h2>
           {mode === 'signup' ? (
             <>
               <label htmlFor="u">Username</label><input id="u" autoComplete="username" value={f.username} onChange={set('username')} required />
@@ -71,7 +71,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
           )}
           <hr className="rule" />
           <p className="muted" style={{ fontSize: '0.85rem', margin: 0 }}>
-            {supa ? 'The first player to join a new world becomes its admin.' : 'Google and Discord sign-in arrive with the hosted version. The first account on a new world becomes its admin.'}
+            Create a private world to host friends, or ask a host for an invitation code.
           </p>
         </form>
       </div>
@@ -91,7 +91,7 @@ export function ChooseName() {
       const m: any = await api.call('claimName', { username: name });
       await refreshMe();
       toast(`Welcome to Veyra, ${m.username}.`);
-      go(m.nationId ? '/play' : '/found');
+      go(api.demo ? '/play' : '/worlds');
     } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   };
   return (

@@ -691,3 +691,95 @@ h4.op-sub { font-size: 0.86rem; color: var(--ink-2); margin-top: 1rem; }
 .pill.sealed { color: var(--verdigris); background: #eaf4f1; border-color: #bfdcd3; }
 .pill.unsealed { color: var(--ink-3); border-color: var(--rule); }
 @media (max-width: 640px) { .daychip .sealedcount { display: none; } }
+
+/* Dominion — white atlas */
+:root {
+  --ink:#102e35; --ink-2:#3c5559; --ink-3:#536c70;
+  --paper-2:#f3f7f6; --paper-3:#e1eeea;
+  --sea:#006a62; --sea-2:#00544f; --sea-wash:#def3ed;
+  --rule:#d3dfdd; --rule-2:#acc3bf; --brass-2:#99501d;
+  --r-lg:8px; --r-md:5px; --r-sm:4px;
+  --lift-sm:none; --lift:0 5px 20px #0b303719;
+}
+body { font-variant-numeric:tabular-nums }
+h1,h2,.brand { letter-spacing:-.04em; font-weight:520 }
+h3,.game h2,.game h3,.found h3 { font-family:var(--sans); font-weight:650; letter-spacing:-.015em }
+.topnav,.topnav.scrolled { background:white; box-shadow:none; border-bottom:1px solid var(--rule) }
+.topnav .brand { font:600 1.65rem var(--serif); letter-spacing:-.055em }
+.topnav .brand svg,.hero-globe::before { display:none }
+.btn,.btn.big,.ready,.maptools,.ocard,.card,.daychip { border-radius:5px; box-shadow:none }
+.btn.primary,.ready:not(.on) { background:var(--sea); border-color:var(--sea); color:white }
+.ready:not(.on) .seal { border-color:#ffffff99 }
+.btn.primary:hover,.ready:not(.on):hover { background:var(--sea-2) }
+.btn.small,.maptools button { min-height:34px }
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible { outline:3px solid #db712a;outline-offset:2px }
+.hero { border-bottom:1px solid var(--ink); background:white }
+.folio { font:500 .77rem var(--mono); color:var(--sea); margin-bottom:2rem; letter-spacing:.055em; text-transform:uppercase }
+.hero h1,.directory h1 { font:450 clamp(3rem,6.2vw,6.6rem)/1.02 var(--serif); letter-spacing:-.06em }
+.hero h1 em { color:var(--sea); font-weight:400 }
+.hero .lede { font:400 1.27rem/1.43 var(--sans); color:var(--ink); max-width:25em; margin:1rem 0 }
+.hero-copy p:not(.lede) { max-width:26em; font-size:1.08rem; color:var(--ink-2); margin-bottom:1.65rem }
+.hero .clock { margin-top:2rem; flex-wrap:wrap }
+.hero .clock .pulse { animation:none; background:#ce602a }
+.hero-globe { margin-right:-4vw }
+.landing .section h2 { font-weight:470; letter-spacing:-.045em }
+.directory { max-width:800px; padding:6vh 5vw; margin:auto }
+.directory article,.directory form { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.4rem 0; border-top:1px solid var(--rule) }
+.directory form { align-items:end }
+.directory label,.directory article div { flex:1; min-width:0; overflow-wrap:anywhere }
+.directory input { margin-top:.5rem; width:100% }
+.directory summary { color:var(--sea); cursor:pointer; padding:.5rem 0 }
+.directory h3 { margin:0; font-size:1.35rem }
+.topbar { border-bottom:2px solid var(--ink) }
+.topbar>a:first-child { color:var(--sea); font-weight:650 }
+.railtabs button.on { background:white; box-shadow:inset 0 -3px var(--sea); color:var(--sea) }
+.railbody .ocard { border-radius:4px; padding-block:.75rem }
+.ocard.on,.culture.on,.spot.on { box-shadow:inset 3px 0 var(--sea); background:var(--sea-wash) }
+.ocard .outcome { display:block; margin-top:.35rem; color:var(--ink-2); font:400 .88rem/1.35 var(--sans); white-space:normal }
+.forecast { border-left:3px solid #ce602a; background:#fff4e9; padding:.65rem }
+.lookup { display:grid; gap:.35rem; margin-bottom:1rem }
+.lookup button { justify-content:start }
+.railbody td { padding:.6rem .3rem; border-bottom:1px solid var(--rule) }
+.nationrow:hover { background:var(--paper-2) }
+@media(max-width:900px) {
+  .hero-globe { height:40vh; min-height:250px; margin:0 }
+  .hero h1 { font-size:clamp(2.65rem,10vw,4.5rem) }
+  .folio { margin-bottom:1rem }
+  .topnav nav { flex-wrap:wrap; gap:.6rem }
+  .topnav { height:auto; min-height:60px }
+  .topnav .brand { font-size:1.28rem }
+  .topbar { overflow-x:auto }
+}
+@media(max-width:550px) {
+  .topnav nav a[href="#/play"] { display:none }
+  .hero .ctas .btn { padding:.82rem .85rem; font-size:.96rem }
+  .topbar .who,.topbar .ready .seal { display:none }
+  .topbar .ready { padding:.4rem; white-space:normal }
+}
+.topbar>a:first-child { max-width:12rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0 }
+.commandbar,.tourcard,.maptools,.stagewrap .banner { border-radius:6px; box-shadow:0 3px 12px #102e3521 }
+.commandbar .seg button { min-height:40px }
+.railbody .olist .ocard .body { white-space:normal }
+.found .step .n { font:600 1rem var(--mono); color:var(--sea) }
+.found .swatch { min-width:26px; min-height:26px }
+.found .side h2 { font-size:2rem; overflow-wrap:anywhere }
+.commandbar .target-picker { order:5; flex:1 1 100%; min-width:0; padding:.45rem; font-size:.92rem }
+.tooltip .outcome { margin:.4rem 0; color:var(--sea); white-space:normal }
+@media(max-width:900px) {
+  .game { height:100dvh }
+  .game .rail { height:min(38dvh,360px) }
+  .game .commandbar.active { max-height:95%; overflow:auto; gap:.35rem }
+  .game .commandbar.active .seg { flex-wrap:wrap }
+  .game .railtabs button:not(.collapse) svg { display:none }
+}
+@media(max-width:600px) {
+  .game .commandbar.active { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:.5rem; gap:.4rem }
+  .game .commandbar.active .what { min-width:0 }
+  .game .commandbar.active .seg { grid-column:1/-1 }
+  .game .commandbar.active .target-picker { grid-row:3; grid-column:1 }
+  .game .commandbar.active .undo { grid-row:3; grid-column:2 }
+  .game .commandbar.active .seg button { font-size:.8rem; gap:.2rem }
+  .game .commandbar.active .seg svg { display:none }
+  .game .commandbar.active .what small { white-space:normal; line-height:1.2 }
+  .game .tourcard { max-height:75%; overflow:auto }
+}

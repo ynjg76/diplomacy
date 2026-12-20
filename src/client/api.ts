@@ -13,11 +13,13 @@ export interface Api {
 export class HttpApi implements Api {
   demo = false;
   async call<T>(method: string, args?: any): Promise<T> {
+    if (method === 'logout') sessionStorage.removeItem('dominion.room');
     const r = await fetch(`/api/rpc/${method}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ args: args ?? {} }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ args: { ...args, roomId: sessionStorage.getItem('dominion.room') } }),
     });
     let j: any = null;
     try { j = await r.json(); } catch { /* ignore */ }
+    if (j?.error === 'Select a world you belong to.') { sessionStorage.removeItem('dominion.room'); location.reload(); }
     if (!r.ok) throw new Error(j?.error || `Request failed (${r.status})`);
     return j.result as T;
   }

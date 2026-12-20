@@ -106,7 +106,7 @@ app.post('/api/rpc/:method', async (req, res) => {
       return res.json({ result: await supabaseRpc(game, method, req.body?.args, who) });
     }
     // Local accounts (prototype): httpOnly session cookie.
-    const token = req.cookies?.ob_session as string | undefined;
+    const token = typeof req.cookies?.ob_session === 'string' ? req.cookies.ob_session : undefined;
     if ((method === 'login' || method === 'signup') && limited(req.ip || 'x', 10)) return res.status(429).json({ error: 'Too many attempts. Wait a minute.' });
     const out = await game.call(method, token, req.body?.args);
     if ((method === 'login' || method === 'signup') && out?.token) {

@@ -27,7 +27,7 @@ export function Play() {
   const [region, setRegion] = useState<number | null>(null);
   const [left, setLeft] = useState<string>(() => prefs.get('ob-left') || 'orders');
   const [leftOpen, setLeftOpen] = useState(() => prefs.get('ob-left-open') !== '0');
-  const [rightOpen, setRightOpen] = useState(() => prefs.get('ob-right-open') !== '0');
+  const [rightOpen, setRightOpen] = useState(() => prefs.get('ob-right-open') === '1');
   const [flat, setFlat] = useState(false);
   const [mPanel, setMPanel] = useState<'left' | 'right'>('left');
   const [hover, setHover] = useState<{ r: number; x: number; y: number } | null>(null);
@@ -43,6 +43,7 @@ export function Play() {
   const setChapter = (c: string) => { setChapterState(c); prefs.set('ob-manual-ch', c); };
   const [tour, setTour] = useState<number | null>(() => (prefs.get('ob-tour') ? null : 0));
   const endTour = () => { setTour(null); prefs.set('ob-tour', '1'); };
+  useEffect(() => { if (selected !== null) setTour(null); }, [selected]);
   const saveTimer = useRef<any>(null);
   const loaded = useRef(false);
 
@@ -60,7 +61,7 @@ export function Play() {
     if (me) loadMine();
   }, [me, loadMine]);
   // reload after each tick
-  useEffect(() => { if (world && loaded.current) { loadMine(); setSelected(null); setMode(null); } }, [world?.day]);
+  useEffect(() => { if (world && loaded.current) { clearTimeout(saveTimer.current); setUndo([]); loadMine(); setSelected(null); setMode(null); } }, [world?.day]);
 
   const myId = my?.nation?.id ?? -1;
   const units = world?.units ?? [];
@@ -76,7 +77,7 @@ export function Play() {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try {
-        const r: any = await api.call('setOrders', { orders: [...next.values()] });
+        const r: any = await api.call('setOrders', { day:world?.day, orders: [...next.values()] });
         if (r.errors?.length) toast(r.errors[0].error);
       } catch (e: any) { toast(e.message); }
     }, 350);
@@ -92,7 +93,7 @@ export function Play() {
     if (todo) { setSelected(todo.region); setMode('move'); setHelper(null); g.current?.flyTo(todo.region); }
     else finish();
   };
-  const doUndo = () => { const prev = undo[undo.length - 1]; if (!prev) return; setUndo(undo.slice(0, -1)); setOrders(prev); clearTimeout(saveTimer.current); api.call('setOrders', { orders: [...prev.values()] }).catch(() => {}); };
+  const doUndo = () => { const prev = undo[undo.length - 1]; if (!prev) return; setUndo(undo.slice(0, -1)); setOrders(prev); clearTimeout(saveTimer.current); api.call('setOrders', { day:world?.day, orders: [...prev.values()] }).catch(e => toast(e.message)); };
   const lastSel = useRef<number | null>(null);
   const finish = () => { if (selected !== null) lastSel.current = selected; setSelected(null); setMode(null); setHelper(null); };
 
@@ -197,7 +198,7 @@ export function Play() {
     }
     if (u && u.nation === myId) { setSelected(r); setMode('move'); setHelper(null); return; }
     finish();
-    if (!leftOpen || left !== 'region') { setLeft('region'); setLeftOpen(true); }
+    if (!leftOpen || left !== 'region') { setLeft('region'); setMPanel('left'); setLeftOpen(true); }
   };
   const onDrag = (from: number, to: number) => {
     const u = unitAt.get(from);
@@ -218,7 +219,9 @@ export function Play() {
       if (key === '?' || (key === '/' && e.shiftKey)) { e.preventDefault(); setManual((m) => !m); return; }
       if (key === 'escape' && manual) { setManual(false); return; }
       if (key === 'escape' && tour !== null) { endTour(); return; }
-      if (key === 'tab') {
+      if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
+      if (t.closest('button,a,summary') && [' ', 'enter', 'tab'].includes(key)) return;
+      if (key === 'n' || (key === 'tab' && selected !== null)) {
         e.preventDefault();
         if (!myUnits.length) return;
         const i = myUnits.findIndex((u) => u.region === (selected ?? lastSel.current));
@@ -245,7 +248,8 @@ export function Play() {
   const toggleFlat = () => { const f = !flat; setFlat(f); g.current?.setFlat(f); };
   const toggleReady = async () => {
     if (!my?.nation) return;
-    try { const r: any = await api.call('setReady', { ready: !my.ready }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. The day resolves at the tick, or as soon as every player has sealed.'); } catch (e: any) { toast(e.message); }
+    if (!my.ready) clearTimeout(saveTimer.current);
+    try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. The day resolves at the tick, or as soon as every player has sealed.'); } catch (e: any) { toast(e.message); }
   };
   const resolveNow = async () => {
     setMenu(false);
@@ -279,6 +283,7 @@ export function Play() {
   return (
     <div className={`game ${leftOpen ? '' : 'left-closed'} ${rightOpen ? '' : 'right-closed'} m-${mPanel}`}>
       <header className="topbar">
+        {!api.demo && <a href="#/worlds" title="Switch worlds">Worlds<span className="hide-sm"> / {world.name}</span></a>}
         <a className="brand" href="#/" aria-label="Dominion home"><Seal size={26} /><span className="hide-sm">Dominion</span></a>
         <div className="sep hide-sm" />
         <a className="who" href={`#/nation/${n.id}`} title={my.protected ? `Protected from other players until day ${n.protectedUntil}` : undefined}>
@@ -293,8 +298,8 @@ export function Play() {
         <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-expanded={manual}>
           <Icon name="book" size={16} /><span className="hide-sm">Game Manual</span>
         </button>
-        <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} onClick={toggleReady} title="Space">
-          <span className="seal">{my.ready && <Icon name="seal" size={14} />}</span>{my.ready ? 'Orders sealed' : missing ? `${missing} without orders` : 'Seal my orders'}
+        <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} onClick={toggleReady} title="Seal orders (Space). Unassigned units hold.">
+          <span className="seal">{my.ready && <Icon name="seal" size={14} />}</span>{my.ready ? 'Orders sealed' : missing ? `Seal · ${missing} hold` : 'Seal my orders'}
         </button>
         <button className="btn small ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: '50%' }} onClick={() => setMenu(!menu)} aria-label="Settings"><Icon name="gear" /></button>
         {menu && (
@@ -334,9 +339,9 @@ export function Play() {
             onHoldAll={() => { const m = new Map(orders); myUnits.forEach((u) => { if (!m.has(u.region)) m.set(u.region, { kind: 'hold', unit: u.region }); }); commit(m); }}
             onClear={(r) => { const m = new Map(orders); m.delete(r); commit(m); }}
             onStanding={async (s) => { try { const r: any = await api.call('setStanding', s); setMy({ ...my, standing: r }); } catch (e: any) { toast(e.message); } }} />}
-          {left === 'nations' && <NationsTab myId={n.id} onMessage={(id) => { setOpenDm(id); setRightOpen(true); }} onLocate={(r) => g.current?.flyTo(r, 2.4)} />}
+          {left === 'nations' && <NationsTab myId={n.id} onMessage={(id) => { setOpenDm(id); setMPanel("right"); setRightOpen(true); }} onLocate={(r) => g.current?.flyTo(r, 2.4)} />}
           {left === 'history' && <HistoryTab myId={n.id} replay={replay} onReplay={(r) => { setReplay(r); finish(); }} />}
-          {left === 'region' && <RegionTab region={region} />}
+          {left === 'region' && <RegionTab region={region} locate={r=>{setRegion(r); g.current?.flyTo(r,2.4);}} />}
         </div>
       </aside>
 
@@ -367,6 +372,11 @@ export function Play() {
                 <Flag flag={ownerOf(hover.r)!.flag} width={22} /><span>{ownerOf(hover.r)!.name}</span>{ownerOf(hover.r)!.id === n.id && <span className="pill you">You</span>}
               </div>
             ) : hoverRegion.holding ? <div className="tt-owner free">Free city, open to anyone</div> : null}
+            {mode === 'move' && targets.includes(hover.r) && <div className="outcome">
+              {!hoverUnit ? 'Open now. A rival move of equal strength would bounce.' :
+                hoverUnit.nation === myId ? 'Your unit must leave for this move to succeed.' :
+                'A lone attack ties a basic defence. Add support to beat a holding unit.'}
+            </div>}
             {hoverUnit && <div className="tt-unit"><Icon name={hoverUnit.nation === 0 ? 'holding' : hoverUnit.type} size={14} />{hoverUnit.nation === 0 ? 'Garrison' : `${cap(hoverUnit.type)} of ${hoverUnit.nation === n.id ? 'yours' : nation(hoverUnit.nation)?.name}`}</div>}
           </div>
         )}
@@ -414,7 +424,7 @@ export function Play() {
             </div>
             <h4>Shortcuts</h4>
             <div className="keygrid">
-              <span className="kbd">Tab</span><span>Next unit without orders</span>
+              <span className="kbd">N</span><span>Next unit without orders</span>
               <span className="kbd">H M S C</span><span>Hold, move, support, convoy</span>
               <span className="kbd">Z</span><span>Undo</span>
               <span className="kbd">F</span><span>Globe or flat map</span>
@@ -437,6 +447,15 @@ export function Play() {
                     </small>
                   </span>
                 </div>
+                {mode && targets.length > 0 && <select className="target-picker" aria-label="Choose order target" value=""
+                  onChange={e=>onRegionClick(Number(e.target.value))}>
+                  <option disabled value="">{mode === 'move' || helper !== null ? 'Choose destination' : 'Choose unit'}</option>
+                  {targets.map(id => {
+                    const unit = unitAt.get(id);
+                    const label = unit ? unit.nation === 0 ? 'garrison' : nation(unit.nation)?.name : 'empty';
+                    return <option key={id} value={id}>{map.regions[id].name} · {id === helper ? 'support hold' : label}</option>;
+                  })}
+                </select>}
                 <div className="seg" role="group" aria-label="Order">
                   {([
                     ['hold', 'Hold', 'H', () => setOrder({ kind: 'hold', unit: sel.region })],
@@ -457,7 +476,7 @@ export function Play() {
                   <span className="unitbadge idle"><Icon name={missing ? 'legion' : 'seal'} size={18} /></span>
                   <span>
                     <b>{missing ? `${missing} of ${myUnits.length} units still need orders` : myUnits.length ? 'Every unit has an order' : 'No units on the board'}</b>
-                    <small>{lastSet && Date.now() - lastSet.at < 6000 ? `Order set: ${lastSet.text}.` : missing ? 'Click one of your units on the map, or press Tab to start with the first.' : my.ready ? 'Your orders are sealed. You can still change them until the tick.' : 'Seal your orders when you are happy with them.'}</small>
+                    <small>{lastSet && Date.now() - lastSet.at < 6000 ? `Order set: ${lastSet.text}.` : missing ? 'Click one of your units on the map, or press N to start with the first.' : my.ready ? 'Your orders are sealed. You can still change them until the tick.' : 'Seal your orders when you are happy with them.'}</small>
                   </span>
                 </div>
                 {missing > 0 && <button className="btn small primary" onClick={() => { const u = myUnits.find((x) => !orders.has(x.region)); if (u) { setSelected(u.region); setMode('move'); setHelper(null); g.current?.flyTo(u.region); } }}>Give orders</button>}
@@ -478,7 +497,7 @@ export function Play() {
       </aside>
 
       <footer className="orderbar show-sm">
-        <button className={`btn small ${mPanel === 'left' ? 'primary' : 'ghost'}`} onClick={() => { setMPanel('left'); setLeftOpen(true); }}>Orders</button>
+        <button className={`btn small ${mPanel === 'left' ? 'primary' : 'ghost'}`} onClick={() => { setMPanel('left'); setLeft('orders'); setLeftOpen(true); }}>Orders</button>
         <button className={`btn small ${mPanel === 'right' ? 'primary' : 'ghost'}`} onClick={() => { setMPanel('right'); setRightOpen(true); }}>Chat{my.unread ? ` (${my.unread})` : ''}</button>
       </footer>
     </div>

@@ -13,14 +13,25 @@ export const PROTECTION_DAYS = 3;
 export const DORMANT_AFTER = 7;
 export const MUSTER_EVERY = 7;
 
-/** A one-off world event: a meteorite falls on Temaikhan when Day 40 resolves. */
-export const METEOR = { day: 40, region: 112, name: 'Temaikhan', radius: 7, warnFrom: 35 };
-/** Every region within `radius` border crossings of the impact site (any terrain but ice). */
-export function meteorZone(map: GameMap): number[] {
-  const d = bfs(map, [METEOR.region]);
-  const out: number[] = [];
-  d.forEach((v, i) => { if (v >= 0 && v <= METEOR.radius) out.push(i); });
-  return out;
+export const hazards = ['Meteor', 'Tornado', 'Hurricane', 'Blizzard', 'Tsunami'] as const;
+export function forecast(map: GameMap, day: number, random = Math.random) {
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)];
+  const kind = pick(hazards);
+  const eligible = map.regions.filter(r => {
+    switch (kind) {
+      case 'Hurricane': return r.type === 'sea' && Math.abs(r.lat) < 35;
+      case 'Tsunami': return r.type === 'land' && r.coastal;
+      case 'Blizzard': return r.type === 'land' && Math.abs(r.lat) > 45;
+      case 'Tornado': return r.type === 'land' && !r.coastal;
+      default: return r.type === 'land';
+    }
+  });
+  const center = pick(eligible.length ? eligible : map.regions.filter(r => r.type === 'land'));
+  const nearby = eligible.filter(r => center.adj.includes(r.id)).map(r => r.id);
+  const count = kind === 'Meteor' ? 0 : kind === 'Tornado' ? 1 : 2;
+  const regions = [center.id];
+  while (nearby.length && regions.length <= count) regions.push(...nearby.splice(Math.floor(random()*nearby.length),1));
+  return { kind, center: center.id, regions, day: day + 5 + Math.floor(random()*10) };
 }
 
 export interface Flag { field: string; division: string; second: string; charge: string; chargeColor: string }
@@ -43,13 +54,16 @@ export interface DayReport {
   captures: Capture[]; built: Unit[]; disbanded: Unit[];
   headlines: string[];
   holdings: Record<number, number>;
-  /** Set on the day the meteorite fell: the struck regions and the units it destroyed. */
-  impact?: { center: number; regions: number[]; destroyed: Unit[]; ruined: Capture[] };
+  /** Historical reports may include destruction from the original meteor. */
+  impact?: { kind?: string; center: number; regions: number[]; destroyed: Unit[]; ruined: Capture[] };
 }
 export interface World {
   day: number; nextTickAt: number; units: Unit[]; owner: number[]; nations: Nation[]; nextNationId: number;
 }
 export interface Db {
+  worldName?: string;
+  rooms?: { id: string; name: string; invite: string; db: Db }[];
+  weather?: ReturnType<typeof forecast>;
   version: number; mapSeed: number;
   users: User[]; sessions: Record<string, string>;
   world: World; orders: Record<number, Order[]>; ready: Record<number, boolean>; standing: Record<number, Standing>;
@@ -194,7 +208,8 @@ export class Game {
     return {
       day: this.w.day, nextTickAt: this.w.nextTickAt, now: this.deps.now(), muster: this.isMusterDay(),
       daysToMuster: (MUSTER_EVERY - (this.w.day % MUSTER_EVERY)) % MUSTER_EVERY,
-      units: this.w.units, owner: this.w.owner, nations,
+      name: this.db.worldName ?? "Veyra",
+      weather: this.db.weather && this.db.weather.day - this.w.day <= 2 ? this.db.weather : undefined, units: this.w.units, owner: this.w.owner, nations,
       coalitions: this.db.coalitions.map((c) => ({ id: c.id, name: c.name, color: c.color, members: c.members })),
       stats: {
         nations: nations.filter((n) => n.status === 'active').length,
@@ -306,7 +321,8 @@ export class Game {
       unread: this.unread(u.id, n.id),
     };
   }
-  setOrders(t: Caller, a: { orders: Order[] }) {
+  setOrders(t: Caller, a: { orders: Order[]; day?: number }) {
+    if (a.day !== undefined && a.day !== this.w.day) fail("The day has changed. Review your new orders.");
     const n = this.requireNation(t);
     const ctx = this.ctx();
     const clean: Order[] = [];
@@ -324,8 +340,13 @@ export class Game {
     this.deps.save();
     return { orders: clean, errors };
   }
-  setReady(t: Caller, a: { ready: boolean }) {
+  setReady(t: Caller, a: { ready: boolean; orders?: Order[]; day?: number }) {
     const n = this.requireNation(t);
+    if (a.day !== undefined && a.day !== this.w.day) fail("The day has changed. Review your new orders.");
+    if (a.ready && a.orders) {
+      const { errors } = this.setOrders(t, { orders: a.orders });
+      if (errors.length) fail(errors[0].error);
+    }
     this.db.ready[n.id] = !!a.ready;
     n.lastOrdersDay = this.w.day;
     if (this.db.ready[n.id] && this.allSealed()) {
@@ -355,8 +376,12 @@ export class Game {
 
   // ---------------- the tick ----------------
   maybeTick() {
+    let changed = false;
+    for (const room of this.db.rooms ?? []) {
+      if (new Game(room.db, this.map, this.deps).maybeTick()) changed = true;
+    }
     if (this.deps.now() >= this.w.nextTickAt) { this.tick(); return true; }
-    return false;
+    return changed;
   }
   resolveNow(t: Caller) {
     const u = this.requireUser(t);
@@ -390,6 +415,14 @@ export class Game {
       if (n.status !== 'active') continue;
       for (const o of this.db.orders[n.id] ?? []) if (!checkOrder(ctx, n.id, o)) all.push(o);
     }
+    const event = this.db.weather;
+    const impact = event?.day === day ? { ...event, destroyed: [], ruined: [] } : undefined;
+    if (impact) {
+      for (const [i, o] of all.entries()) {
+        if (impact.regions.includes(o.unit)) all[i] = { kind: 'hold', unit: o.unit };
+      }
+    }
+    if (!event || day >= event.day) this.db.weather = forecast(map, day);
     const adj = adjudicate(map, w.units, all);
 
     // 3. apply moves
@@ -436,18 +469,6 @@ export class Game {
         if (map.regions[u.region].holding) captures.push({ region: u.region, from: prev, to: u.nation });
         w.owner[u.region] = u.nation;
       }
-    }
-
-    // 5b. the meteorite: every unit in the blast zone is destroyed and its land falls to ruin (unowned)
-    let impact: DayReport['impact'];
-    if (day === METEOR.day && map.regions[METEOR.region]) {
-      const zone = meteorZone(map), inZone = new Set(zone);
-      const destroyed = w.units.filter((u) => inZone.has(u.region));
-      w.units = w.units.filter((u) => !inZone.has(u.region));
-      const ruined: Capture[] = [];
-      for (const r of zone) if (w.owner[r] > 0) { ruined.push({ region: r, from: w.owner[r], to: 0 }); w.owner[r] = 0; }
-      for (const n of Object.values(this.db.standing)) n.builds = (n.builds ?? []).filter((b) => !inZone.has(b.region));
-      impact = { center: METEOR.region, regions: zone, destroyed, ruined };
     }
 
     // 6. falls, dormancy
@@ -507,13 +528,10 @@ export class Game {
     const battles = adj.dislodged.filter((d) => d.unit.nation > 0);
     const bounces = adj.results.filter((r) => r.order.kind === 'move' && !r.success && r.nation > 0).length;
     const lines = [...takes, ...headlines];
-    if (impact) {
-      const lost = impact.destroyed.filter((u) => u.nation > 0).length;
-      const cities = impact.ruined.filter((c) => map.regions[c.region].holding).length;
-      lines.unshift(`A meteorite strikes ${METEOR.name}! Everything within ${METEOR.radius} regions is laid waste: ${lost} ${lost === 1 ? 'army' : 'armies'} destroyed, ${cities} ${cities === 1 ? 'city' : 'cities'} left in ruins and unclaimed.`);
-    } else if (day >= METEOR.warnFrom && day < METEOR.day) {
-      const left = METEOR.day - day;
-      lines.push(`A burning star grows in the sky over ${METEOR.name}. Astronomers warn it will fall when Day ${METEOR.day} resolves, ${left === 1 ? 'tomorrow' : `in ${left} days`}, scorching everything within ${METEOR.radius} regions.`);
+    if (event && event.day - day <= 3) {
+      const places = event.regions.map(id => map.regions[id].name).join(', ');
+      lines.unshift(impact ? `${event.kind} in ${places}. Units there held position.` :
+        `${event.kind} forecast for day ${event.day}. Units starting in ${places} will hold.`);
     }
     if (battles.length) lines.push(`${battles.length} ${battles.length === 1 ? 'army was' : 'armies were'} driven from the field; ${retreatOut.filter((r) => r.to === null && r.unit.nation > 0).length} did not survive the retreat.`);
     if (bounces) lines.push(`${bounces} ${bounces === 1 ? 'attack' : 'attacks'} broke against equal force.`);
@@ -777,7 +795,48 @@ export class Game {
   static readonly methods = ['signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'myState', 'setOrders', 'setReady', 'setStanding',
     'resolveNow', 'setTickSchedule', 'channels', 'messages', 'send', 'createCoalition', 'inviteToCoalition', 'joinCoalition', 'leaveCoalition', 'myInvites',
     'adminOverview', 'adminAdvance', 'adminToMuster', 'adminSetOpenTick', 'adminSetAutoResolve', 'adminSetProtection', 'adminPlaceUnit', 'adminRemoveUnit', 'adminSetOwner', 'adminSetAdmin'] as const;
-  async call(method: string, token: Caller, args: any) {
+  async call(method: string, token: Caller, args: any): Promise<any> {
+    // The account belongs to the original world. Each membership has its own privileges.
+    if (['listWorlds', 'createWorld', 'joinWorld'].includes(method)) {
+      const user = this.requireUser(token);
+      const rooms = this.db.rooms ??= [];
+      const member = (admin: boolean) => ({ ...user, hash: '', email: '', nationId: null, isAdmin: admin });
+      if (method === 'createWorld') {
+        const name = String(args?.name ?? '').trim();
+        if (!name || name.length > 48) fail('Enter a world name up to 48 characters.');
+        if (rooms.filter(r => r.db.users[0]?.id === user.id).length >= 10) fail('You already host ten worlds.');
+        const db = newDb(this.map, this.deps.now());
+        db.worldName = name;
+        db.users.push(member(true));
+        const id = this.deps.token();
+        rooms.push({ id, name, invite: this.deps.token(), db });
+        this.deps.save();
+        return { id };
+      }
+      if (method === 'joinWorld') {
+        const room = rooms.find(r => r.invite === args?.invite) ?? fail('Invalid invitation code.');
+        if (!room.db.users.some(u => u.id === user.id)) {
+          room.db.users.push(member(false));
+          this.deps.save();
+        }
+        return { id: room.id };
+      }
+      return rooms.flatMap(r => {
+        const u = r.db.users.find(u => u.id === user.id);
+        return u ? [{ id: r.id, name: r.name, invite: u.isAdmin ? r.invite : undefined,
+          day: r.db.world.day, members: r.db.users.length }] : [];
+      });
+    }
+    if (args?.roomId && !['signup','login','logout'].includes(method)) {
+      const user = this.userBy(token);
+      const room = this.db.rooms?.find(r => r.id === args.roomId);
+      if (!user || !room?.db.users.some(u => u.id === user.id)) fail('Select a world you belong to.');
+      const { roomId, ...rest } = args;
+      const child = new Game(room!.db, this.map, this.deps);
+      const result = await child.call(method, { uid: user!.id }, rest);
+      if (method === 'me') return { ...result, email: user!.email };
+      return result;
+    }
     if (!(Game.methods as readonly string[]).includes(method)) fail('Unknown action.');
     this.maybeTick();
     return await (this as any)[method](token, args ?? {});

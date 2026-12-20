@@ -1,3 +1,4 @@
+import { Worlds } from './pages/Worlds';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
@@ -20,6 +21,7 @@ function Router() {
   if (route.startsWith('/reset')) return <ResetPassword />;
   // signed in through Supabase but no ruler's name yet: ask for it before anything that needs one
   if (me?.needsName && (route.startsWith('/name') || route.startsWith('/play') || route.startsWith('/found') || route.startsWith('/login') || route.startsWith('/signup'))) return <ChooseName />;
+  if (route.startsWith('/worlds')) return me?.needsName ? <ChooseName/> : <Worlds/>;
   if (route.startsWith('/play')) return <Play />;
   if (route.startsWith('/login')) return <Auth mode="login" />;
   if (route.startsWith('/signup')) return <Auth mode="signup" />;

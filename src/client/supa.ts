@@ -48,6 +48,7 @@ export class SupabaseApi implements Api {
   }
 
   async call<T = any>(method: string, args?: any): Promise<T> {
+    if (method === 'logout') sessionStorage.removeItem('dominion.room');
     if (method === 'signup') {
       const { data, error } = await this.sb.auth.signUp({
         email: String(args?.email ?? '').trim(), password: String(args?.password ?? ''),
@@ -69,11 +70,21 @@ export class SupabaseApi implements Api {
     const { data } = await this.sb.auth.getSession();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
-    const r = await fetch(`${this.base}/${method}`, { method: 'POST', headers, body: JSON.stringify({ args: args ?? {} }) });
+    // An older function ignores roomId. Use a separate route so it cannot apply private orders to Veyra.
+    const roomId = sessionStorage.getItem('dominion.room');
+    const route = roomId ? 'private_' + method : method;
+    const r = await fetch(`${this.base}/${route}`, { method: 'POST', headers, body: JSON.stringify({ args: { ...args, roomId } }) });
     let j: any = null;
     try { j = await r.json(); } catch { /* ignore */ }
     if (r.status === 401 && data.session) await this.sb.auth.signOut();
+    if (roomId && j?.error === 'Unknown action.') {
+      sessionStorage.removeItem('dominion.room');
+      location.replace('#/worlds');
+      location.reload();
+    }
+    if (j?.error === 'Select a world you belong to.') { sessionStorage.removeItem('dominion.room'); location.reload(); }
     if (!r.ok) throw new Error(j?.error || `Request failed (${r.status})`);
+    if (method === 'world' && j.result && !j.result.name) j.result.name = 'Veyra';
     return j.result as T;
   }
 

@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { generateMap, type GameMap } from '../src/shared/mapgen.ts';
-import { Game, newDb, METEOR, meteorZone } from '../src/shared/game.ts';
-import { bfs } from '../src/shared/rules.ts';
+import { Game, newDb, forecast, hazards } from '../src/shared/game.ts';
 
 let map: GameMap;
 beforeAll(() => { map = generateMap(7031).map; });
@@ -13,35 +12,21 @@ function makeGame() {
   return { g, db };
 }
 
-describe('day 40 meteorite', () => {
-  it('targets Temaikhan with a 7-region blast zone', () => {
-    expect(map.regions[METEOR.region].name).toBe('Temaikhan');
-    const zone = meteorZone(map);
-    expect(zone).toContain(METEOR.region);
-    expect(zone.length).toBeGreaterThan(50);
-  });
-
-  it('warns in the days before and strikes when Day 40 resolves', () => {
-    const { g, db } = makeGame();
-    g.seedBots(16);
-    db.world.day = 36;
-    expect(g.tick().headlines.some((h) => h.includes('burning star'))).toBe(true);
-    db.world.day = 40;
-    const zone = new Set(meteorZone(map));
-    // put a unit and an owner inside the zone to be sure something is hit
-    const victim = db.world.nations[0].id;
-    const dist = bfs(map, [METEOR.region]);
-    const spot = [...zone].find((r) => map.regions[r].type === 'land' && dist[r] <= 3 && !db.world.units.some((u) => u.region === r))!;
-    db.world.units.push({ region: spot, nation: victim, type: 'legion' });
-    db.world.owner[spot] = victim;
+describe('regional disasters', () => {
+  it.each(hazards)('%s gives warning, affects at most three regions and leaves land intact', kind => {
+    const {g,db} = makeGame();
+    const event = db.weather = forecast(map, 1, () => (hazards.indexOf(kind)+0.5)/5);
+    expect(event.kind).toBe(kind);
+    expect(event.regions.length).toBeLessThanOrEqual(3);
+    expect(event.day).toBeGreaterThan(3);
+    db.world.day = event.day - 2;
+    expect(g.world().weather).toEqual(event);
+    const owner = [...db.world.owner];
+    g.tick(); g.tick();
     const report = g.tick();
-    expect(report.impact).toBeTruthy();
-    expect(report.headlines[0]).toMatch(/meteorite strikes Temaikhan/);
-    expect(report.impact!.destroyed.some((u) => u.nation === victim)).toBe(true);
-    // muster on day 42 could rebuild later, but right after impact the zone is empty and unowned
-    expect(db.world.units.some((u) => zone.has(u.region))).toBe(false);
-    expect([...zone].every((r) => db.world.owner[r] === 0)).toBe(true);
-    // only once
+    expect(report.impact).toMatchObject({ kind, destroyed: [], ruined: [] });
+    expect(db.world.owner).toEqual(owner);
+    expect(db.weather.day).toBeGreaterThan(event.day);
     expect(g.tick().impact).toBeUndefined();
   });
 });

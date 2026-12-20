@@ -53,8 +53,8 @@ export function Found() {
       <TopNav />
       <div className="found">
         <div className="side">
-          <h2>Where will your oath be sworn?</h2>
-          <div className="step"><span className="n">i.</span><h3>Culture</h3></div>
+          <h2>Found a nation in {world?.name}</h2>
+          <div className="step"><span className="n">1</span><h3>Culture</h3></div>
           <div className="cultures">
             {CULTURES.map((x) => (
               <button key={x.id} className={`culture ${x.id === culture ? 'on' : ''}`} onClick={() => { setCulture(x.id); pickColor(x.pigment); }}>
@@ -62,7 +62,7 @@ export function Found() {
               </button>
             ))}
           </div>
-          <div className="step"><span className="n">ii.</span><h3>Starting spot</h3></div>
+          <div className="step"><span className="n">2</span><h3>Starting spot</h3></div>
           {spots.length === 0 ? <p className="muted">No free land left for this culture. Try another.</p> : (
             <div className="spots">
               {spots.map((s) => (
@@ -74,7 +74,7 @@ export function Found() {
             </div>
           )}
           <p className="muted" style={{ fontSize: '0.82rem' }}>You start with three holdings, two legions and a fleet if you have a coast. Starts are kept away from other nations.</p>
-          <div className="step"><span className="n">iii.</span><h3>Name and banner</h3></div>
+          <div className="step"><span className="n">3</span><h3>Name and banner</h3></div>
           <label htmlFor="nn">Nation name</label>
           <input id="nn" value={name} onChange={(e) => setName(e.target.value)} maxLength={32} />
           <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>

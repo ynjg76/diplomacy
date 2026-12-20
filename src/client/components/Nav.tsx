@@ -15,6 +15,7 @@ export function TopNav() {
     <header className={`topnav ${scrolled ? 'scrolled' : ''}`}>
       <a className="brand" href="#/"><Seal size={30} /> Dominion</a>
       <nav>
+        {!api.demo && <a href="#/worlds">Worlds</a>}
         <a className="navlink" href="#/chronicle">Chronicle</a>
         <a className="navlink" href="#/manual">Game Manual</a>
         {me ? (
@@ -25,7 +26,7 @@ export function TopNav() {
         ) : (
           <>
             <a href="#/login">Log in</a>
-            <a className="btn small primary" href="#/signup">Join the world</a>
+            <a className="btn small primary" href="#/signup">Sign up</a>
           </>
         )}
       </nav>

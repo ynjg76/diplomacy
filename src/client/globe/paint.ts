@@ -4,12 +4,12 @@ import type { GameMap } from '../../shared/mapgen.ts';
 import { makeNoise3, latLonToVec } from '../../shared/rng.ts';
 
 const T: Record<string, [number, number, number]> = {
-  plains: [214, 199, 150], forest: [164, 170, 118], jungle: [132, 154, 98], steppe: [208, 192, 136],
-  desert: [226, 206, 152], hills: [198, 178, 128], mountains: [178, 158, 122], tundra: [206, 203, 184],
+  plains: [235, 231, 205], forest: [149, 187, 156], jungle: [91, 151, 125], steppe: [219, 214, 176],
+  desert: [226, 206, 152], hills: [198, 178, 128], mountains: [173, 169, 161], tundra: [206, 203, 184],
   marsh: [168, 174, 134], ice: [233, 236, 232],
 };
-const SEA_NEAR: [number, number, number] = [132, 158, 168];
-const SEA_FAR: [number, number, number] = [86, 116, 140];
+const SEA_NEAR: [number, number, number] = [105, 183, 192];
+const SEA_FAR: [number, number, number] = [28, 77, 111];
 const INK: [number, number, number] = [43, 36, 32];
 
 function hash(x: number, y: number) {
@@ -62,7 +62,7 @@ export function paintBase(map: GameMap, raster: Uint16Array, W: number, H: numbe
         c = [c[0] * m, c[1] * m, c[2] * m];
       } else {
         c = [...(T[r.terrain] || T.plains)] as [number, number, number];
-        const m = 1 + n * 0.09;
+        const m = 1 + n * 0.045;
         c = [c[0] * m, c[1] * m, c[2] * m];
         const xs = Math.floor(x / stretch);
         if (r.terrain === 'mountains') {

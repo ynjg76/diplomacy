@@ -55,7 +55,7 @@ async function run(method: string, args: unknown, who: Awaited<ReturnType<Supaba
   if (READ_ONLY.has(method) || method === 'tick') {
     const { db } = await loadDb(sql, WORLD, LOAD);
     // no world yet, or the tick is due: both need the locked path below
-    if (db && Date.now() < db.world.nextTickAt) {
+    if (db && Date.now() < db.world.nextTickAt && !db.rooms?.some(r => Date.now() >= r.db.world.nextTickAt)) {
       if (method === 'tick') return { ticked: false };
       const { game, flags } = makeGame(db);
       const out = await supabaseRpc(game, method, args, who);
@@ -89,7 +89,9 @@ Deno.serve(async (req) => {
     const bearer = /^Bearer (.+)$/i.exec(req.headers.get('authorization') || '')?.[1];
     const player = bearer ? await auth.verify(bearer) : null;
     if (bearer && !player) return json({ error: 'Your session has expired. Please log in again.' }, 401);
-    return json({ result: await run(method, body?.args ?? {}, player) });
+    const scoped = method.startsWith('private_');
+    if (scoped && !body?.args?.roomId) throw new GameError('Select a world you belong to.');
+    return json({ result: await run(scoped ? method.slice(8) : method, body?.args ?? {}, player) });
   } catch (e) {
     if (e instanceof GameError) return json({ error: e.message }, 400);
     console.error(e);

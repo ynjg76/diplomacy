@@ -13,7 +13,7 @@ const STEPS = [
   { n: 'i.', art: 'found', title: 'Found a nation', body: 'Pick one of seven cultures, a free stretch of coast, a name and a banner built from heraldic parts. You start with three cities and a small army.' },
   { n: 'ii.', art: 'talk', title: 'Talk to your neighbours', body: 'Message any nation privately or speak to the whole world. Form coalitions, trade promises, plan joint attacks. Nothing said is binding.' },
   { n: 'iii.', art: 'order', title: 'Write your orders', body: 'Click a unit, click where it should go. Seal your orders when you are happy, or keep changing them until the deadline.' },
-  { n: 'iv.', art: 'resolve', title: 'The world moves at once', body: 'Every evening all orders on Veyra resolve together. The best-supported move wins, ties stand still, and the morning brings the news.' },
+  { n: 'iv.', art: 'resolve', title: 'The world moves at once', body: 'All orders resolve at the deadline or when everyone seals early. The best-supported move wins, ties stand still, and the morning brings the news.' },
 ] as const;
 
 const ORDERS = [
@@ -24,7 +24,7 @@ const ORDERS = [
 ] as const;
 
 export function Landing() {
-  const { world, me } = useApp();
+  const { world, me, api, map } = useApp();
   const now = useNow();
   const g = useRef<GlobeView | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -33,11 +33,11 @@ export function Landing() {
   useEffect(() => {
     if (g.current && world) g.current.setWorld(world.owner, world.nations, world.units);
   }, [world]);
-  const play = () => go(me ? '/play' : '/signup');
-  const cta = me ? (me.nationId ? 'Return to your nation' : 'Found your nation') : 'Found your nation';
+  const play = () => go(api.demo ? '/play' : me ? '/worlds' : '/signup');
+  const cta = api.demo ? 'Play offline' : me ? 'Your worlds' : 'Create an account';
   const tickAt = world ? new Date(world.nextTickAt) : null;
   const left = world ? fmtCountdown(world.nextTickAt - now) : '';
-  const headlines = world?.headlines.length ? world.headlines : ['Seventeen realms stake their claims on Veyra.', 'Free cities bar their gates and wait.'];
+  const headlines = world?.headlines.length ? world.headlines : ['No battles recorded yet.', 'Free cities bar their gates and wait.'];
 
   return (
     <div className="landing" ref={root}>
@@ -45,18 +45,13 @@ export function Landing() {
 
       <section className="hero">
         <div className="hero-copy">
-          <h1 aria-label="One planet. Every order at once.">
-            <span className="ln" aria-hidden><span style={d(150)}>One planet.</span></span>
-            <span className="ln" aria-hidden><span style={d(260)}>Every order</span></span>
-            <span className="ln" aria-hidden><span style={d(370)}>at once.</span></span>
-          </h1>
-          <p className="lede enter" style={d(620)}>
-            Found a nation on Veyra, a world shared by everyone who plays. Talk with your neighbours, write your orders in secret,
-            and once a day the whole planet moves together. No dice: only alliances, timing and nerve.
-          </p>
-          <div className="ctas enter" style={d(780)}>
+          <div className="folio">Dominion &nbsp; / &nbsp; Multiplayer strategy</div>
+          <h1>Who will back<br/><em>your move?</em></h1>
+          <p className="lede">A lone legion can’t take a defended city. A neighbour can tip the balance with one order. Will they keep their word?</p>
+          <p>Start a private world with friends or join the public game. All nations reveal their moves together.</p>
+          <div className="ctas" style={d(780)}>
             <button className="btn primary big" onClick={play}>{cta}</button>
-            <a className="btn big ghost" href="#/manual">Read the Game Manual</a>
+            <a className="btn big ghost" href="#/manual">Learn to play</a>
           </div>
           {world && tickAt && (
             <div className="clock enter" style={d(960)}>
@@ -68,7 +63,7 @@ export function Landing() {
           )}
         </div>
         <div className="hero-globe">
-          <GlobeHost autoRotate interactive onReady={(v) => { g.current = v; v.showLabels = true; if (world) v.setWorld(world.owner, world.nations, world.units); }} />
+          <GlobeHost autoRotate interactive onReady={(v) => { g.current = v; v.showLabels = true; const start = map.regions.find(r => r.holding && Math.abs(r.lat) < 25); if (start) v.flyTo(start.id, 4.22); if (world) v.setWorld(world.owner, world.nations, world.units); }} />
           <Compass className="compass enter" />
         </div>
         <a className="scrollcue enter" style={d(1300)} href="#how" onClick={(e) => { e.preventDefault(); document.getElementById('how')?.scrollIntoView(); }}>
@@ -89,7 +84,7 @@ export function Landing() {
       <section className="section" id="how">
         <div className="section-head" data-reveal="up">
           <h2>How a day works</h2>
-          <p>One day on Veyra is one real day. You can play it in five minutes or spend the whole evening negotiating.</p>
+          <p>By default, orders resolve daily. You can play it in five minutes or spend the whole evening negotiating.</p>
         </div>
         <div className="timeline" data-progress>
           <span className="fill" aria-hidden />
@@ -139,14 +134,14 @@ export function Landing() {
       </section>
 
       <section className="section finale">
-        <h2 data-reveal="up">Your seat at the table is open.</h2>
+        <h2 data-reveal="up">The next turn</h2>
         {world && <span className="big-t" data-reveal="scale" style={d(120)} aria-label={`Next tick in ${left}`}>{left}</span>}
-        <p data-reveal="up" style={d(200)}>Join before the next tick and your nation takes part in tonight’s moves. New nations are protected from other players for their first two weeks.</p>
+        <p data-reveal="up" style={d(200)}>New nations have three days of protection to explore the map and meet their neighbours.</p>
         <div data-reveal="up" style={d(280)}><button className="btn primary big" onClick={play}>{cta}</button></div>
       </section>
 
       <footer className="footer">
-        <span>Dominion prototype. An original world with placeholder names.</span>
+        <span>Dominion / Veyra</span>
         <span className="grow" />
         <a href="#/manual">Game Manual</a>
         <a href="#/chronicle">Chronicle</a>
