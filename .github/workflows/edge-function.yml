@@ -1,12 +1,12 @@
 # Deploys the game API (Supabase Edge Function "game") when its code changes on main.
 # Needs a repository secret SUPABASE_ACCESS_TOKEN (supabase.com > Account > Access Tokens).
-# Without it the job is skipped and the function can be deployed by hand (see README).
+
 name: Deploy game API to Supabase
 
 on:
   push:
     branches: [main]
-    paths: ['src/shared/**', 'src/edge/**', 'src/server/pgstore.ts', 'src/server/rpc.ts', 'src/server/auth.ts', 'scripts/build-edge.mjs', 'supabase/**']
+    paths: ['.github/workflows/edge-function.yml', 'src/shared/**', 'src/edge/**', 'src/server/pgstore.ts', 'src/server/rpc.ts', 'src/server/auth.ts', 'scripts/build-edge.mjs', 'supabase/**']
   workflow_dispatch:
 
 jobs:
@@ -27,8 +27,34 @@ jobs:
         run: npm ci && npm run build:edge
       - uses: supabase/setup-cli@v1
         if: env.SUPABASE_ACCESS_TOKEN != ''
-      - if: env.SUPABASE_ACCESS_TOKEN != ''
+      - name: Deploy game through the Supabase API
         run: |
-          supabase functions deploy game --project-ref "$PROJECT_REF" --no-verify-jwt
-      - if: env.SUPABASE_ACCESS_TOKEN == ''
-        run: echo "SUPABASE_ACCESS_TOKEN is not set; skipping the deploy."
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Missing SUPABASE_ACCESS_TOKEN"
+            exit 1
+          fi
+          if ! supabase functions deploy game --project-ref "$PROJECT_REF" --no-verify-jwt --use-api 2>&1 | tee "$RUNNER_TEMP/deploy.log"; then
+            reason="Function deployment failed"
+            if grep -Eiq 'unauthorized|401|invalid access token|token format' "$RUNNER_TEMP/deploy.log"; then
+              reason="Supabase rejected the access token"
+            elif grep -Eiq '403|forbidden|privileges|permission' "$RUNNER_TEMP/deploy.log"; then
+              reason="Supabase denied permission to deploy to the configured project"
+            elif grep -Eiq '404|project not found' "$RUNNER_TEMP/deploy.log"; then
+              reason="Supabase project not found"
+            elif grep -Eiq 'bundle|import|module' "$RUNNER_TEMP/deploy.log"; then
+              reason="Supabase could not bundle the function"
+            fi
+            echo "::error::$reason"
+            exit 1
+          fi
+        shell: bash
+      - name: Verify the deployed world API
+        run: |
+          for attempt in {1..6}; do
+            if curl -fsS --max-time 15 -H 'Content-Type: application/json' -d '{}' "https://$PROJECT_REF.supabase.co/functions/v1/game/world" | jq -e '.result | .name == "Veyra" and .day >= 1 and (.units | length > 0)' >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Live game did not return the updated public world"
+          exit 1
