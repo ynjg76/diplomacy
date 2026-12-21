@@ -15,6 +15,10 @@ Use Manrope for page titles and controls and IBM Plex Mono for clocks and shortc
 
 Use text labels for navigation and flat symbols for units and orders. Keep backgrounds plain. Use Lucide for utility actions and the Radix tabs component for the lesson selector. The globe displays actual game data. Pause rendering offscreen and respect reduced motion.
 
+## Pixel theme
+
+A Pixel/Atlas switch in the top bar turns on a blocky, Minecraft-style look (saved per browser, or `?theme=pixel` in the address). The globe renders at a third of screen resolution on a grid of square map blocks with hard borders, stepped lighting and a limited palette. The interface uses Press Start 2P for titles, Pixelify Sans for text, square corners, thick dark outlines, bevelled green buttons and a grass-and-dirt strip under the header. Rules live in src/client/pixel.css and the `uPixel` branch of the globe shader. Atlas stays the default.
+
 ## Review
 
 Check the landing page, world directory, founding flow and order selection at phone and desktop widths. Verify a move can be entered without aiming at a small map region. Test with a second account before changing membership or world switching.

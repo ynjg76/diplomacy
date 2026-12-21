@@ -2,6 +2,7 @@ import { Tags } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
+import { ThemeSwitch } from '../components/ThemeSwitch.tsx';
 import { Flag, Icon, Seal } from '../components/Art.tsx';
 import { Chat } from '../components/Chat.tsx';
 import { AdminPanel } from '../components/AdminPanel.tsx';
@@ -297,6 +298,7 @@ export function Play() {
           <span>Day {world.day}</span><span className="t">{fmtCountdown(left_ms)}</span>
           {world.stats.players > 0 && <span className="sealedcount" title="Players who have sealed today's orders. The day resolves when everyone has.">{world.stats.sealed}/{world.stats.players} sealed</span>}
         </div>
+        <ThemeSwitch className="btn small ghost" />
         <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-expanded={manual}>
           <Icon name="book" size={16} /><span className="hide-sm">Game Manual</span>
         </button>

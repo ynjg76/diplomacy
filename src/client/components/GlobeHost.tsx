@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GlobeView } from '../globe/GlobeView.ts';
 import { RASTER_W, RASTER_H } from '../../shared/mapgen.ts';
 import { useApp } from '../state.tsx';
+import { onTheme } from '../theme.ts';
 
 export function GlobeHost({ onReady, autoRotate, interactive = true }: { onReady: (g: GlobeView) => void; autoRotate?: boolean; interactive?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -19,7 +20,8 @@ export function GlobeHost({ onReady, autoRotate, interactive = true }: { onReady
     }
     (window as any).__ob = g; // handy for debugging and browser tests
     onReady(g);
-    return () => g.dispose();
+    const off = onTheme((t) => g.setPixel(t === 'pixel'));
+    return () => { off(); g.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
   if (failed) return (

@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './interface.css';
+import './pixel.css';
 import { makeApi, rasterFor, type Api } from './api.ts';
 import type { GameMap } from '../shared/mapgen.ts';
 import { AppProvider, useApp, useRoute } from './state.tsx';
@@ -14,6 +15,9 @@ import { Chronicle, NationPage } from './pages/Info.tsx';
 import { ManualPage } from './components/Manual.tsx';
 import { TopNav } from './components/Nav.tsx';
 import { Compass } from './components/Art.tsx';
+import { initTheme } from './theme.ts';
+
+initTheme();
 
 function Router() {
   const [route] = useRoute();

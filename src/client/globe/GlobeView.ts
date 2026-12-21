@@ -7,11 +7,13 @@ import { makeLocator, type GameMap } from '../../shared/mapgen.ts';
 import type { Unit } from '../../shared/engine.ts';
 import { latLonToVec, noisePerm } from '../../shared/rng.ts';
 import { paintBase } from './paint.ts';
+import { getTheme } from '../theme.ts';
 
 export interface Arrow { kind: 'move' | 'support' | 'convoy' | 'hold'; from: number; to: number; via?: number; color: string; failed?: boolean; faint?: boolean }
 export interface NationColor { id: number; color: string; name?: string; status?: string }
 
 const baseCache = new Map<string, { rgba: Uint8Array; dist: Float32Array }>();
+const PIXEL = 3; // screen pixels per rendered pixel in the pixel-art look
 const S = 64; // state texture side: 4096 regions max
 
 const vert = /* glsl */ `
@@ -32,7 +34,7 @@ const frag = /* glsl */ `
   out highp vec4 fragColor;
   uniform sampler2D uId; uniform sampler2D uBase; uniform sampler2D uState; uniform sampler2D uHi; uniform sampler2D uInfo;
   uniform highp sampler2D uSeeds; uniform sampler2D uPerm; uniform sampler2D uDist;
-  uniform vec2 uSize; uniform vec3 uSun; uniform float uFlat; uniform float uTime; uniform float uDetail; uniform float uAnyHi;
+  uniform vec2 uSize; uniform vec3 uSun; uniform float uFlat; uniform float uTime; uniform float uDetail; uniform float uAnyHi; uniform float uPixel;
   varying vec2 vUv; varying vec3 vNormalW; varying vec3 vPosW;
 
   const vec3 G[16] = vec3[16](vec3(1,1,0), vec3(-1,1,0), vec3(1,-1,0), vec3(-1,-1,0), vec3(1,0,1), vec3(-1,0,1), vec3(1,0,-1), vec3(-1,0,-1),
@@ -66,8 +68,19 @@ const frag = /* glsl */ `
   float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 
+  // a border line: anti-aliased in screen pixels for the atlas look; in the pixel look, a hard
+  // edge measured in map blocks, so lines come out stair-stepped like the rest of the world
+  float edgeLine(float epx, float bpx, float a, float b, float w) {
+    return uPixel > 0.5 ? step(bpx, w) : 1.0 - smoothstep(a, b, epx);
+  }
+
   void main() {
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    vec2 uvRaw = uv;
+    // pixel look: the whole map is sampled on a coarse grid of square blocks
+    vec2 B = floor(uSize * 0.5);
+    vec2 block = floor(uv * B);
+    if (uPixel > 0.5) uv = (block + 0.5) / B;
     float lat = (0.5 - uv.y) * 3.14159265, lon = uv.x * 6.2831853 - 3.14159265;
     vec3 v = vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon));
     vec3 p = warp(v);
@@ -88,6 +101,14 @@ const frag = /* glsl */ `
     // pixel size in the same units, from the (continuous) warped position: fwidth(e) itself
     // jumps where the candidate pair changes and would paint specks along texel edges
     float fw = max(max(length(dFdx(p)), length(dFdy(p))), 1e-7);
+    float blockW = 3.14159265 / B.y;
+    if (uPixel > 0.5) {
+      // derivatives of the snapped position are zero inside a block, so measure on the raw one
+      float rlat = (0.5 - uvRaw.y) * 3.14159265, rlon = uvRaw.x * 6.2831853 - 3.14159265;
+      vec3 rv = vec3(cos(rlat) * cos(rlon), sin(rlat), -cos(rlat) * sin(rlon));
+      fw = max(max(length(dFdx(rv)), length(dFdy(rv))), blockW);
+    }
+    float bpx = e / blockW; // distance to the border in blocks
 
     vec4 st = fetch(uState, id), hi = fetch(uHi, id), info = fetch(uInfo, id);
     // state alpha: 0 unowned, ~0.78 the player's own nation, 1 any other nation
@@ -97,7 +118,13 @@ const frag = /* glsl */ `
     // same kind only, so sea colour never bleeds over a coast (and vice versa)
     vec3 base;
     float texelsPerPx = max(fwidth(uv.x) * uSize.x, fwidth(uv.y) * uSize.y);
-    if (texelsPerPx > 0.9) base = texture(uBase, uv).rgb;
+    if (uPixel > 0.5) {
+      // one flat colour per block, from a mip level that averages the block's texels,
+      // with a little per-block shading like a hand-placed tile
+      base = textureLod(uBase, uv, 1.5).rgb;
+      base *= 0.94 + 0.1 * hash(block);
+    }
+    else if (texelsPerPx > 0.9) base = texture(uBase, uv).rgb;
     else {
       vec2 f = uv * uSize - 0.5; ivec2 i0 = ivec2(floor(f)); vec2 fr = fract(f);
       vec3 acc = vec3(0); float wsum = 0.0;
@@ -119,11 +146,17 @@ const frag = /* glsl */ `
       float stretch = 1.0 / max(0.15, cos(lat));
       float dd = texture(uDist, uv).r / sqrt(stretch);
       float fd = max(fwidth(dd), 1e-4);
-      col = mix(col, vec3(0.73, 0.98, 0.92), 0.52 * (1.0 - smoothstep(0.0, 4.6, dd)));
-      for (int k = 0; k < 3; k++) {
-        float c = k == 0 ? 3.2 : k == 1 ? 7.5 : 13.0;
-        float a = 1.0 - smoothstep(0.42 - fd, 0.42 + fd, abs(dd - c));
-        col *= 1.0 - 0.12 * a * clamp(0.9 / fd, 0.0, 1.0);
+      if (uPixel > 0.5) {
+        // shallows in two hard bands, then one stepped contour line
+        col = mix(col, vec3(0.73, 0.98, 0.92), dd < 2.6 ? 0.55 : dd < 5.2 ? 0.28 : 0.0);
+        if (abs(dd - 9.0) < 1.35) col *= 0.86;
+      } else {
+        col = mix(col, vec3(0.73, 0.98, 0.92), 0.52 * (1.0 - smoothstep(0.0, 4.6, dd)));
+        for (int k = 0; k < 3; k++) {
+          float c = k == 0 ? 3.2 : k == 1 ? 7.5 : 13.0;
+          float a = 1.0 - smoothstep(0.42 - fd, 0.42 + fd, abs(dd - c));
+          col *= 1.0 - 0.12 * a * clamp(0.9 / fd, 0.0, 1.0);
+        }
       }
     }
     if (owned > 0.5) col = mix(col, col * st.rgb * 1.55, mine > 0.5 ? 0.72 : 0.58);
@@ -141,23 +174,23 @@ const frag = /* glsl */ `
       bool myEdge = mine > 0.5 && (owned2 < 0.5 || st2.a > 0.9 || k2 == 0.0);
       vec3 ink = vec3(0.13, 0.16, 0.2);
       if (myEdge) {
-        float c = 1.0 - smoothstep(2.0, 3.0, epx);
-        float glow = (1.0 - smoothstep(3.0, 9.0, epx)) * (1.0 - c);
+        float c = edgeLine(epx, bpx, 2.0, 3.0, 1.05);
+        float glow = edgeLine(epx, bpx, 3.0, 9.0, 2.2) * (1.0 - c);
         float breathe = 0.55 + 0.25 * sin(uTime * 2.2);
         col = mix(col, vec3(1.0, 0.98, 0.9), breathe * glow);
         col = mix(col, st.rgb * 0.42, 0.95 * c);
       } else if (nationEdge) {
         vec3 nc = (owned > 0.5 ? st.rgb : st2.rgb) * 0.5;
-        float c = 1.0 - smoothstep(1.1, 2.1, epx);
+        float c = edgeLine(epx, bpx, 1.1, 2.1, 0.8);
         col = mix(col, nc, 0.9 * c);
       } else if (coast) {
-        float c = 1.0 - smoothstep(0.35, 1.25, epx);
+        float c = edgeLine(epx, bpx, 0.35, 1.25, 0.6);
         col = mix(col, ink, 0.7 * c);
       } else if (k1 > 0.5 && k2 > 0.5) {
-        float c = 1.0 - smoothstep(0.0, 0.9, epx);
+        float c = edgeLine(epx, bpx, 0.0, 0.9, 0.55);
         col = mix(col, ink, (0.24 + 0.18 * uDetail) * c);
       } else if (k1 == 0.0 && k2 == 0.0) {
-        float c = 1.0 - smoothstep(0.0, 0.9, epx);
+        float c = edgeLine(epx, bpx, 0.0, 0.9, 0.55);
         col = mix(col, vec3(0.2, 0.3, 0.38), (0.12 + 0.17 * uDetail) * c);
       }
     }
@@ -172,11 +205,16 @@ const frag = /* glsl */ `
     if (uFlat < 0.5) {
       float d = dot(normalize(vNormalW), normalize(uSun));
       float l = smoothstep(-0.3, 0.45, d);
-      col *= mix(0.74, 1.025, l);
       float facing = max(dot(normalize(vNormalW), normalize(cameraPosition)), 0.0);
-      col = mix(col, vec3(0.58, 0.77, 1.0), pow(1.0-facing, 3.0)*0.66);
-      col += vec3(0.04, 0.03, 0.0) * smoothstep(0.2, 1.0, d);
+      float rim = pow(1.0 - facing, 3.0) * 0.66;
+      float warm = smoothstep(0.2, 1.0, d);
+      if (uPixel > 0.5) { l = floor(l * 3.0 + 0.5) / 3.0; rim = floor(rim * 5.0) / 5.0; warm = step(0.6, warm); }
+      col *= mix(0.74, 1.025, l);
+      col = mix(col, vec3(0.58, 0.77, 1.0), rim);
+      col += vec3(0.04, 0.03, 0.0) * warm;
     }
+    // pixel look: a limited palette of 18 steps per channel
+    if (uPixel > 0.5) col = floor(col * 18.0 + 0.5) / 18.0;
     fragColor = vec4(col, 1.0);
   }`;
 
@@ -184,8 +222,8 @@ const atmoVert = /* glsl */ `
   varying vec3 vN; varying vec3 vV;
   void main() { vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const atmoFrag = /* glsl */ `
-  varying vec3 vN; varying vec3 vV; uniform vec3 uColor;
-  void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(uColor, f * 0.55); }`;
+  varying vec3 vN; varying vec3 vV; uniform vec3 uColor; uniform float uPixel;
+  void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); if (uPixel > 0.5) f = floor(f * 4.0 + 0.5) / 4.0; gl_FragColor = vec4(uColor, f * 0.55); }`;
 
 export class GlobeView {
   renderer: THREE.WebGLRenderer;
@@ -227,6 +265,14 @@ export class GlobeView {
   private labelDirty = true;
   private lastCam = new THREE.Vector3();
   showLabels = true;
+  /** pixel-art look: render at a fraction of the screen resolution and upscale with hard edges */
+  pixel = getTheme() === 'pixel';
+  setPixel(on: boolean) {
+    if (on === this.pixel) return;
+    this.pixel = on;
+    this.mat.uniforms.uPixel.value = on ? 1 : 0;
+    this.resize();
+  }
   private locate: (x: number, y: number, z: number) => number;
 
   onHover: (region: number | null, x: number, y: number) => void = () => {};
@@ -284,14 +330,14 @@ export class GlobeView {
       uniforms: {
         uId: { value: idTex }, uBase: { value: baseTex }, uState: { value: this.stateTex }, uHi: { value: this.hiTex }, uInfo: { value: mk(info) },
         uSize: { value: new THREE.Vector2(W, H) }, uDist: { value: distTex }, uSeeds: { value: seedTex }, uPerm: { value: permTex }, uSun: { value: new THREE.Vector3(1, 0.3, 0.6) }, uFlat: { value: 0 }, uTime: { value: 0 },
-        uDetail: { value: 1 }, uAnyHi: { value: 0 },
+        uDetail: { value: 1 }, uAnyHi: { value: 0 }, uPixel: { value: this.pixel ? 1 : 0 },
       },
     });
     this.globe = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 96), this.mat);
     this.plane = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), this.mat);
     this.plane.visible = false;
     this.atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 64, 32), new THREE.ShaderMaterial({
-      vertexShader: atmoVert, fragmentShader: atmoFrag, uniforms: { uColor: { value: new THREE.Color('#a9c9e2') } },
+      vertexShader: atmoVert, fragmentShader: atmoFrag, uniforms: { uColor: { value: new THREE.Color('#a9c9e2') }, uPixel: this.mat.uniforms.uPixel },
       transparent: true, side: THREE.BackSide, depthWrite: false,
     }));
     this.scene.add(this.globe, this.plane, this.atmo, this.unitGroup, this.arrowGroup, this.markerGroup);
@@ -617,10 +663,14 @@ export class GlobeView {
   private resize() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
+    // pixel look: one rendered pixel covers PIXEL x PIXEL screen pixels
+    this.renderer.setPixelRatio(this.pixel ? 1 / PIXEL : Math.min(2, window.devicePixelRatio));
+    this.renderer.domElement.classList.toggle('pixel', this.pixel);
+    this.labels.classList.toggle('pixel', this.pixel);
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = w + 'px';
     this.renderer.domElement.style.height = h + 'px';
-    const dpr = Math.min(2, window.devicePixelRatio);
+    const dpr = this.pixel ? 1 : Math.min(2, window.devicePixelRatio);
     this.labels.width = w * dpr; this.labels.height = h * dpr;
     this.labels.style.width = w + 'px'; this.labels.style.height = h + 'px';
     this.camera.aspect = w / h;
@@ -692,7 +742,8 @@ export class GlobeView {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.miterLimit = 2;
     // White halo under dark type keeps every name readable on land, sea and nation colours alike.
-    const SANS = '"Manrope Variable", "Segoe UI", system-ui, sans-serif';
+    const SANS = this.pixel ? '"Pixelify Sans", monospace' : '"Manrope Variable", "Segoe UI", system-ui, sans-serif';
+    ctx.lineJoin = this.pixel ? 'miter' : 'round';
     const SERIF = SANS;
     const draw = (text: string, x: number, y: number, font: string, color: string, spacing: number, halo = 'rgba(255,255,255,0.92)') => {
       ctx.font = font;
@@ -716,7 +767,7 @@ export class GlobeView {
           const w = ctx.measureText(nat.name).width + 22, h = 24;
           if (!fits(s.x - w / 2, s.y - 30 - h / 2, w, h)) continue;
           s.y -= 30; // sit above the capital's token, not on it
-          ctx.fillStyle = '#16202b'; ctx.beginPath(); (ctx as any).roundRect(s.x - w / 2, s.y - h / 2, w, h, 12); ctx.fill();
+          ctx.fillStyle = '#16202b'; ctx.beginPath(); (ctx as any).roundRect(s.x - w / 2, s.y - h / 2, w, h, this.pixel ? 0 : 12); ctx.fill();
           ctx.beginPath(); ctx.moveTo(s.x - 5, s.y + h / 2 - 0.5); ctx.lineTo(s.x + 5, s.y + h / 2 - 0.5); ctx.lineTo(s.x, s.y + h / 2 + 5); ctx.fill();
           ctx.fillStyle = nat.color; ctx.beginPath(); ctx.arc(s.x - w / 2 + 11, s.y, 4, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.fillText(nat.name, s.x + 5, s.y + 0.5);

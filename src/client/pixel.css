@@ -1,0 +1,110 @@
+/*
+  Pixel-art theme, switched on with <html data-theme="pixel">.
+  Square corners, thick dark outlines, bevelled block buttons, hard offset shadows,
+  flat colours and pixel fonts. The globe itself is pixelated in GlobeView.
+*/
+html[data-theme=pixel] {
+  --pixel-head: 'Press Start 2P', 'Pixelify Sans', monospace;
+  --sans: 'Pixelify Sans', ui-monospace, monospace;
+  --serif: var(--sans);
+  --mono: 'Pixelify Sans', ui-monospace, monospace;
+  --paper: #f8f1de;
+  --paper-2: #ede3c8;
+  --paper-3: #ddd0ae;
+  --ink: #221c2c;
+  --ink-2: #3f3548;
+  --ink-3: #64586b;
+  --sea: #2f62c0;
+  --sea-2: #1f4796;
+  --sea-wash: #d6e3f7;
+  --rule: #b9a985;
+  --rule-2: #8e7f62;
+  --grass: #5aa832;
+  --grass-2: #3f8221;
+  --grass-dark: #1f4a10;
+  --dirt: #8a5a33;
+  --dirt-2: #6b4325;
+  --edge: 3px solid var(--ink);
+  --bevel: inset -3px -3px 0 #0000003a, inset 3px 3px 0 #ffffff55;
+  --drop: 4px 4px 0 #221c2c40;
+  --lift: var(--drop); --lift-sm: var(--drop); --shadow: var(--drop);
+  --r-lg: 0; --r-md: 0; --r-sm: 0;
+  image-rendering: pixelated;
+}
+html[data-theme=pixel] *, html[data-theme=pixel] *::before, html[data-theme=pixel] *::after { border-radius: 0 !important; }
+html[data-theme=pixel] body {
+  font-family: var(--sans); font-weight: 500; letter-spacing: 0; font-size: 16px;
+  -webkit-font-smoothing: none; -moz-osx-font-smoothing: unset;
+  color: var(--ink);
+  /* a faint checker, like unplaced tiles */
+  background-color: var(--paper);
+  background-image: conic-gradient(#0000000a 25%, #0000 0 50%, #0000000a 0 75%, #0000 0);
+  background-size: 16px 16px;
+}
+html[data-theme=pixel] :is(h1, h2, h3, .wordmark, .launch h1, .directory h1, .game h2, .game h3, .found h3) {
+  font-family: var(--pixel-head); font-weight: 400; letter-spacing: 0; line-height: 1.45;
+  text-shadow: 3px 3px 0 #221c2c26;
+}
+html[data-theme=pixel] h1, html[data-theme=pixel] .directory h1 { font-size: clamp(1.5rem, 3vw, 2.4rem); }
+html[data-theme=pixel] .launch h1 { font-size: clamp(2rem, 4.2vw, 3.4rem); letter-spacing: 0; line-height: 1.3; margin-left: 0; }
+html[data-theme=pixel] h2 { font-size: clamp(1rem, 1.7vw, 1.35rem); }
+html[data-theme=pixel] h3 { font-size: .9rem; }
+html[data-theme=pixel] .wordmark { font-size: 17px; }
+html[data-theme=pixel] svg { shape-rendering: crispEdges; }
+html[data-theme=pixel] svg :is(path, line, polyline, rect, circle) { stroke-linecap: square; stroke-linejoin: miter; }
+
+/* blocks: buttons, chips and controls */
+html[data-theme=pixel] :is(.btn, .ready, .lobby .launchPlay, .themeSwitch, .mapLegend button) {
+  border: var(--edge); box-shadow: var(--bevel); font-family: var(--sans); font-weight: 700; letter-spacing: 0;
+  background: #d9cfb6; color: var(--ink); transition: none;
+}
+html[data-theme=pixel] :is(.btn, .themeSwitch, .mapLegend button):hover { background: #e9e0c8; }
+html[data-theme=pixel] :is(.btn, .ready, .themeSwitch, .lobby .launchPlay):active { box-shadow: inset 3px 3px 0 #0000003a; scale: 1; translate: 0 2px; }
+html[data-theme=pixel] :is(.btn.primary, .game .ready:not(.on), .lobby .launchPlay) {
+  background: var(--grass); color: #fff; border-color: var(--grass-dark); text-shadow: 2px 2px 0 #0004;
+}
+html[data-theme=pixel] :is(.btn.primary, .game .ready:not(.on), .lobby .launchPlay):hover { background: var(--grass-2); }
+html[data-theme=pixel] .btn.danger { background: #c4423b; border-color: #5c1714; color: #fff; }
+html[data-theme=pixel] .btn.ghost { background: #ede3c8; }
+html[data-theme=pixel] .lobby .launchPlay { font-family: var(--pixel-head); font-size: 15px; }
+html[data-theme=pixel] .launchLink { border-bottom: 3px dashed var(--rule-2) !important; }
+html[data-theme=pixel] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=color]) {
+  border: var(--edge) !important; background: #fffaf0 !important; font-family: var(--sans) !important;
+  box-shadow: inset 3px 3px 0 #0000001f;
+}
+html[data-theme=pixel] :is(.btn, button, a):focus-visible { outline: 3px dashed #e8862a; outline-offset: 2px; }
+
+/* panels */
+html[data-theme=pixel] :is(.card, .tooltip, .toast, .daychip, .pill, .banner, .commandbar, .tourcard, .maptools) {
+  border: var(--edge) !important; box-shadow: var(--drop) !important;
+}
+html[data-theme=pixel] .card { background: var(--paper); }
+html[data-theme=pixel] .toast { background: var(--ink); color: #fff; font-family: var(--sans); }
+
+/* the masthead sits on a strip of grass and dirt */
+html[data-theme=pixel] .mast { background: var(--paper); border-bottom: 0; margin-bottom: 18px; }
+html[data-theme=pixel] .mast::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -18px; height: 18px; pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--grass) 0 12px, var(--grass-2) 12px 18px, var(--grass) 18px 30px, #6cbf3e 30px 36px) 0 0 / 36px 6px repeat-x,
+    linear-gradient(90deg, var(--dirt) 0 9px, var(--dirt-2) 9px 15px, var(--dirt) 15px 27px, #9c6a3f 27px 33px, var(--dirt) 33px) 0 6px / 36px 12px repeat-x;
+}
+html[data-theme=pixel] .mast nav a[aria-current]::after { height: 4px; bottom: -24px; }
+html[data-theme=pixel] .topbar, html[data-theme=pixel] .railtabs { border-bottom: var(--edge); }
+html[data-theme=pixel] .topbar { box-shadow: 0 3px 0 var(--grass), 0 6px 0 var(--dirt); margin-bottom: 6px; }
+html[data-theme=pixel] .rail { border-right: var(--edge); }
+html[data-theme=pixel] .rail.right { border-left: var(--edge); }
+html[data-theme=pixel] .railtabs button { font-family: var(--sans); font-weight: 700; }
+html[data-theme=pixel] .railtabs button.on { box-shadow: inset 3px 3px 0 var(--ink), inset -3px 0 0 var(--ink); }
+html[data-theme=pixel] .liveLine i { border-radius: 0 !important; }
+
+/* the globe and its labels are upscaled with hard pixel edges */
+html[data-theme=pixel] :is(.globe-canvas, .globe-labels) { image-rendering: pixelated; image-rendering: crisp-edges; }
+html[data-theme=pixel] .globe-canvas.pixel { image-rendering: pixelated; }
+html[data-theme=pixel] .found .stage { background: var(--paper-2); }
+html[data-theme=pixel] .loader { font-family: var(--pixel-head); }
+html[data-theme=pixel] .commandbar { background: var(--paper); backdrop-filter: none; }
+html[data-theme=pixel] .commandbar .seg { background: var(--paper-3); border: var(--edge); padding: 0; gap: 0; }
+html[data-theme=pixel] .commandbar .seg button { font-family: var(--sans); box-shadow: var(--bevel); }
+html[data-theme=pixel] .commandbar .seg button.on { background: var(--grass); color: #fff; box-shadow: inset 3px 3px 0 #0003; }
+html[data-theme=pixel] .orderbar { border-top: var(--edge); }

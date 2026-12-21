@@ -310,3 +310,7 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
   @media (min-width:901px) {.reveal-on .dispatches section + section {transition-delay:.12s}}
 }
 @keyframes dispatchEnter {from {opacity:0;transform:translateY(18px)}}
+.themeSwitch {display:inline-flex;align-items:center;gap:6px;cursor:pointer;font:700 13px var(--sans);color:var(--ink-2);background:var(--paper-2);border:1px solid var(--rule);border-radius:9px;padding:6px 10px;min-height:34px}
+.themeSwitch:hover {color:var(--sea)}
+.mast .themeSwitch {padding:6px 10px;background:var(--paper-2);border:1px solid var(--rule)}
+@media (max-width:640px){.themeSwitch span{display:none}.themeSwitch{padding:6px 8px}}
