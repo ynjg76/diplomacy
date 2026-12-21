@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { objective } from '../../shared/campaign';
 import { useApp, type MyState, type WorldView } from '../state.tsx';
 import { Flag, Icon } from './Art.tsx';
 import { adjudicate, type Order, type Unit } from '../../shared/engine.ts';
@@ -11,8 +12,9 @@ import { cultureById } from '../../shared/names.ts';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function OrdersTab({ my, units, orders, selected, world, onSelect, onHoldAll, onClear, onStanding }: {
+export function OrdersTab({ my, units, orders, selected, world, actions, onSelect, onHoldAll, onClear, onStanding }: {
   my: MyState; units: Unit[]; orders: Map<number, Order>; selected: number | null; world: WorldView;
+  actions: ReactNode;
   onSelect: (r: number) => void; onHoldAll: () => void; onClear: (r: number) => void; onStanding: (s: Standing) => void;
 }) {
   const { map } = useApp();
@@ -56,28 +58,29 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
   return (
     <div className="orders-panel">
       <header className="op-head">
-        <Flag flag={n.flag} width={34} />
-        <div>
-          <h3>Orders for day {world.day}</h3>
-          <small>{units.length === 0 ? 'No units on the board' : done === units.length ? 'Every unit has an order' : `${done} of ${units.length} units have orders`}</small>
-        </div>
+        <h3>Orders for day {world.day}</h3>
+        <small>{units.length === 0 ? 'No units on the board' : done === units.length ? 'Every unit has an order' : 'Units with orders'}
+          {units.length > 0 && <span>{done} / {units.length}</span>}
+        </small>
       </header>
-      {units.length > 0 && <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={units.length} aria-valuenow={done} aria-label="Units with orders"><span style={{ width: `${(done / units.length) * 100}%`, background: n.color }} /></div>}
+      {units.length > 0 && <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={units.length} aria-valuenow={done} aria-label="Units with orders"><span style={{ width: `${(done / units.length) * 100}%` }} /></div>}
+      {actions}
       {event && <p className="forecast">{event.kind} · Day {event.day}<br/>Units starting in {event.regions.map(name).join(', ')} must hold that turn.</p>}
-      <p className="muted">Select a unit, then a highlighted region. Previews assume other nations hold. Their orders are secret.</p>
+      {done > 0 && <p className="muted">Previews assume other nations hold. Their orders are secret.</p>}
       <ul className="olist">
         {units.map((u) => {
           const o = orders.get(u.region);
           return (
             <li key={u.region}>
               <button className={`ocard ${selected === u.region ? 'on' : ''} ${o ? 'set' : ''}`} onClick={() => onSelect(u.region)} aria-pressed={selected === u.region}>
-                <span className="unitbadge" style={{ ['--nc' as any]: n.color }}><Icon name={specOf(era, u).icon} size={17} /></span>
+                <span className="unitbadge"><Icon name={specOf(era, u).icon} size={17} /></span>
                 <span className="body">
                   <b>{specOf(era, u).name} in {name(u.region)}</b>
                   <span className="ord">{o ? <><Icon name={o.kind} size={14} />{text(o)}</> : <span className="muted">No order yet, will hold</span>}</span>
                   {o && <span className="outcome">{preview(o, u)}</span>}
                   {warnings.has(u.region) && <span className="owarn" role="note">{warnings.get(u.region)}</span>}
                 </span>
+                {!o && <Icon name="chev-right" size={16}/>}
               </button>
               {o && <button className="clear" onClick={() => onClear(u.region)} aria-label={`Clear the order for ${name(u.region)}`} title="Clear order"><Icon name="x" size={14} /></button>}
             </li>
@@ -102,6 +105,7 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
           <p className="hint">Retreats resolve in the same tick, so set them in advance.</p>
         </div>
       )}
+      <p className="objective">{objective(setup)}</p>
       <h3 className="op-sub">Muster {world.daysToMuster === 0 ? 'is at today’s tick' : `in ${world.daysToMuster} day${world.daysToMuster === 1 ? '' : 's'}`}</h3>
       <p style={{ fontSize: '0.9rem', margin: '0.2rem 0 0.6rem' }}>
         {balance > 0 ? `You hold ${n.holdings} holdings and have ${n.units} units: you can raise ${balance} at free home holdings.`

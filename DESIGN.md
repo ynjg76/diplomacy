@@ -11,7 +11,9 @@ The map carries the colour and detail of a printed atlas. Warm paper margins, da
 
 ## Visual language
 
-Use Fraunces for the masthead and section titles, Manrope for controls and body text, and IBM Plex Mono for clocks, bearings and shortcuts. Use double rules for section breaks and fine single rules between orders. Reserve the compass rose for site navigation and the calibrated ring for the lobby globe. Use cobalt for primary actions, pale blue for selections and warm orange for forecast notices and focus outlines. Pair colour with text. Keep corners small and reserve shadows for elements floating over the map.
+Use Fraunces for the masthead and section titles, Manrope for controls and body text, and IBM Plex Mono for clocks, counts and shortcuts. Use the castle pennant in the masthead, loading screen and favicon. Leave the globe unframed and keep its original palette and labels. Only the lobby backdrop carries contours traced from Terra’s land regions.
+
+The default Field Atlas palette lives in `src/client/styles.css`. Use warm white paper (`--paper`) and deep green ink (`--ink`), forest green (`--sea`) for primary actions and pale green (`--sea-wash`) for selections. Rust (`--rust`) marks active tabs, focus and the clock. The optional night theme preserves terrain and flag colours. Pair colour with text. Use fine rules, keep corners small and reserve shadows for elements floating over the map.
 
 Use text labels for navigation and flat symbols for units and orders. Keep backgrounds plain. Use Lucide for utility actions and the Radix tabs component for the lesson selector. The globe displays actual game data. The lobby can project the same terrain raster onto a canvas when WebGL is unavailable. Pause rendering offscreen and respect reduced motion.
 

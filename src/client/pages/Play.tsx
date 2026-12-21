@@ -1,11 +1,10 @@
-import { Layers, Tags } from 'lucide-react';
+import { Check, ChevronDown, Globe2, Layers, LockKeyhole, Tags, Undo2 } from 'lucide-react';
 import { Briefing, MapNotes, Preferences, sound } from '../components/Campaign';
-import { objective } from '../../shared/campaign';
 import type { Overlay } from '../globe/GlobeView';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
-import { Flag, Icon, Seal } from '../components/Art.tsx';
+import { Flag, Icon } from '../components/Art.tsx';
 import { Chat } from '../components/Chat.tsx';
 import { AdminPanel } from '../components/AdminPanel.tsx';
 import { ManualDrawer } from '../components/Manual.tsx';
@@ -296,7 +295,7 @@ export function Play() {
     try { await api.call('resolveNow'); await refreshWorld(); toast('The day has been resolved.'); } catch (e: any) { toast(e.message); }
   };
 
-  if (!world || !my) return <div className="loader"><div><Seal size={60} /><p className="smallcaps">Unrolling the map…</p></div></div>;
+  if (!world || !my) return <div className="loader">Unrolling the map…</div>;
   if (!my.nation) {
     return (
       <div className="authwrap"><div className="card deckle authcard">
@@ -317,7 +316,7 @@ export function Play() {
 
   let barText = 'Click one of your units to give it an order, or drag it onto a neighbouring region.';
   if (replay) barText = `Replaying day ${replay.day}. Coloured arrows show every order; red ones failed.`;
-  else if (sel && mode === 'move') barText = 'Click a highlighted region to move there, or pick another order.';
+  else if (sel && mode === 'move') barText = targets.length ? 'Choose a destination or a highlighted region.' : 'No legal moves. Choose another order.';
   else if (sel && mode === 'support') barText = helper === null ? 'Click the unit you want to help.' : `Click where ${map.regions[helper].name} is going, or click it again to help it hold.`;
   else if (sel && mode === 'convoy') barText = helper === null ? (targets.length ? 'Choose a highlighted unit to carry.' : 'No eligible passenger has a route through these waters.') : `Click the coast where ${map.regions[helper].name}’s unit lands.`;
   else if (sel) barText = 'Current order: ' + describeOrder(map, orders.get(sel.region) ?? { kind: 'hold', unit: sel.region }, uname(sel));
@@ -327,11 +326,13 @@ export function Play() {
       <Briefing id={n.id} founded={n.foundedDay} unread={my.unread ?? 0} request={briefing}
         replay={r => { finish(); setReplay(r); setLeft('history'); setMPanel('left'); setLeftOpen(true); }} />
       <header className="topbar">
-        {!api.demo && <a href="#/worlds" title="Switch worlds">Worlds<span className="hide-sm"> / {world.name}</span></a>}
         <a className="brand" href="#/" aria-label="Dominion home">Dominion</a>
+        {!api.demo && <a className="switchWorld" href="#/worlds" aria-label={`Worlds / ${world.name}`} title="Switch worlds">
+          <Globe2 size={17}/><span className="hide-sm">{world.name}</span><span className="show-sm">Worlds</span><ChevronDown size={14}/>
+        </a>}
         <div className="sep hide-sm" />
-        <a className="who" href={`#/nation/${n.id}`} title={my.protected ? `Protected from other players until day ${n.protectedUntil}` : undefined}>
-          <Flag flag={n.flag} width={30} />
+        <a className="who" href={`#/nation/${n.id}`} aria-label={`View ${n.name}`} title={my.protected ? `Protected from other players until day ${n.protectedUntil}` : undefined}>
+          <Flag flag={n.flag} width={36} />
           <span className="hide-sm"><b>{n.name}</b><small>{n.holdings} holdings · {n.units} units{my.protected ? ' · protected' : ''}</small></span>
         </a>
         <div className="grow" />
@@ -339,13 +340,13 @@ export function Play() {
           <span>Day {world.day}</span><span className="t">{world.settings.manual ? 'Host-run' : fmtCountdown(left_ms)}</span>
           {world.stats.players > 0 && <span className="sealedcount" title={timing}>{world.stats.sealed}/{world.stats.players} sealed</span>}
         </div>
-        <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-expanded={manual}>
-          <Icon name="book" size={16} /><span className="hide-sm">Game Manual</span>
+        <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-label="Game Manual" aria-expanded={manual}>
+          <Icon name="book" size={16} /><span className="hide-sm">Game manual</span>
         </button>
         <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} data-incomplete={!!missing && !my.ready} onClick={toggleReady} title={my.ready ? "Unseal orders (Space)" : "Seal orders (Space). Unassigned units hold."}>
-          <span className="seal">{my.ready && <Icon name="seal" size={14} />}</span>{my.ready ? 'Orders sealed' : missing ? `Seal · ${missing} hold` : 'Seal my orders'}
+          <span className="seal">{my.ready ? <Check size={16}/> : <LockKeyhole size={16}/>}</span>{my.ready ? 'Orders sealed' : missing ? `Seal · ${missing} hold` : 'Seal my orders'}
         </button>
-        <button className="btn small ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: '50%' }} onClick={() => setMenu(!menu)} aria-label="Settings"><Icon name="gear" /></button>
+        <button className="btn small ghost settings" onClick={() => setMenu(!menu)} aria-label="Settings" aria-expanded={menu}><Icon name="gear" /></button>
         {menu && (
           <div className="menu"><div className="card">
             <div className="eyebrow">Signed in as {me?.username}{me?.isAdmin ? ' · admin' : ''}</div>
@@ -373,25 +374,24 @@ export function Play() {
 
       <aside className={`rail ${leftOpen ? '' : 'closed'}`}>
         <div className="railtabs">
-          {[['orders', 'Orders', 'legion'], ['nations', 'Nations', 'flag'], ['history', 'History', 'history'], ['region', 'Region', 'info']].map(([k, label, icon]) => (
-            <button key={k} className={left === k ? 'on' : ''} onClick={() => { setLeft(k); setLeftOpen(true); }}><Icon name={icon} size={14} />{label}</button>
+          {[['orders', 'Orders'], ['nations', 'Nations'], ['history', 'History'], ['region', 'Region']].map(([k, label]) => (
+            <button key={k} className={left === k ? 'on' : ''} aria-pressed={left === k} onClick={() => { setLeft(k); setLeftOpen(true); }}>{label}</button>
           ))}
           <button className="collapse" onClick={() => setLeftOpen(!leftOpen)} aria-label={leftOpen ? 'Collapse panel' : 'Open panel'}><Icon name={leftOpen ? 'chev-left' : 'chev-right'} size={16} /></button>
         </div>
         <div className="railbody">
-          {left === 'orders' && <div className="orderExtras">
-            <small>{objective(setup)}</small>
-            {world.lastDay >= n.foundedDay && <div>
-              <button className="btn small" onClick={() => setBriefing(x => x + 1)}>Daily report</button>
-              <button title="Fill empty slots with legal orders from the previous day" className="btn small" disabled={!reusable.length || !!replay} onClick={() => {
-                const next = new Map(orders);
-                for (const o of reusable) next.set(o.unit, o);
-                commit(next); finish();
-              }}>Repeat orders ({reusable.length})</button>
-            </div>}
-            {n.capital === null && <button className="btn small" onClick={() => setLeft('region')}>Choose a new capital</button>}
-          </div>}
           {left === 'orders' && <OrdersTab my={my} units={myUnits} orders={orders} selected={selected} world={world}
+            actions={<div className="orderExtras">
+              {world.lastDay >= n.foundedDay && <>
+                <button className="btn small" onClick={() => setBriefing(x => x + 1)}><Icon name="scroll" size={16}/>Daily report</button>
+                <button title="Fill empty slots with legal orders from the previous day" className="btn small" disabled={!reusable.length || !!replay} onClick={() => {
+                  const next = new Map(orders);
+                  for (const o of reusable) next.set(o.unit, o);
+                  commit(next); finish();
+                }}>Repeat orders ({reusable.length})</button>
+              </>}
+              {n.capital === null && <button className="btn small" onClick={() => setLeft('region')}>Choose a new capital</button>}
+            </div>}
             onSelect={(r) => { setSelected(r); setMode('move'); setHelper(null); g.current?.flyTo(r); }}
             onHoldAll={() => { const m = new Map(orders); myUnits.forEach((u) => { if (!m.has(u.region)) m.set(u.region, { kind: 'hold', unit: u.region }); }); commit(m); }}
             onClear={(r) => { const m = new Map(orders); m.delete(r); commit(m); }}
@@ -563,7 +563,7 @@ export function Play() {
                 {missing === 0 && !my.ready && myUnits.length > 0 && <button className="btn small primary" onClick={toggleReady}>Seal my orders</button>}
               </>
             )}
-            {undo.length > 0 && <button className="btn small ghost undo" onClick={doUndo} title="Undo (Z)"><Icon name="history" size={14} />Undo</button>}
+            {undo.length > 0 && <button className="btn small ghost undo" onClick={doUndo} title="Undo (Z)"><Undo2 size={14}/>Undo</button>}
           </div>
         )}
       </main>

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { reducedMotion, useReveal } from "../components/Motion";
-import { ArrowUp, ArrowRight, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowUp, ArrowRight, BookOpen, ChevronRight, Clock3, MapPin, MoveRight, Pause, Play, RotateCcw, UsersRound } from 'lucide-react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useApp, useNow, fmtCountdown } from '../state';
 import { TopNav } from '../components/Nav';
 import { AtlasPreview } from '../components/AtlasPreview';
-import { Bearings } from '../components/Bearings';
 import { GlobeHost } from '../components/GlobeHost';
 import { Flag } from '../components/Art';
 import { Piece } from '../components/Piece';
 import type { GlobeView } from '../globe/GlobeView';
 import { DayCycle, EraShowcase, WorldBuilder } from '../components/Showcase';
 
+const lobbyDistance = 4.15;
 const lessons = [
   ['Attack','A tie keeps the city safe','Your legion attacks a free city. Both sides have one point of strength. The garrison stays and your legion stays where it started.','1 against 1 · Blocked'],
   ['Support','One ally tips the balance','A neighbouring legion supports the same attack. If that support holds, the combined force beats the garrison and takes the city.','2 against 1 · Captured'],
@@ -65,9 +65,10 @@ export function Landing() {
     return ()=>observer.disconnect();
   }, []);
   const view = useRef<GlobeView|null>(null);
-  const [rotating,setRotating] = useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [rotating,setRotating] = useState(()=>!reducedMotion());
   const [region,setRegion] = useState<number|null>(null);
   const nations = world?.nations.filter(n=>n.status==='active').sort((a,b)=>b.holdings-a.holdings) ?? [];
+  const leaders = nations.slice(0,5);
   const current = region === null ? null : map.regions[region];
   const owner = current && nations.find(n=>n.id===world?.owner[current.id]);
   useEffect(()=>{if(world) view.current?.setWorld(world.owner, world.nations, world.units)},[world]);
@@ -80,44 +81,53 @@ export function Landing() {
   return <><TopNav/><main ref={lobby} className="lobby">
     <div className="match">
       <div className="planet" onPointerDown={e=>{if(e.target instanceof HTMLCanvasElement) setRotating(false)}}>
-        <div className="instrument">
+        <div className="sphere">
           <GlobeHost fallback={<AtlasPreview rotating={rotating} region={region} inspect={inspect}/>} autoRotate={rotating} onReady={v=>{
             view.current=v;
             if(world) v.setWorld(world.owner,world.nations,world.units);
             const start=map.regions.find(r=>r.holding && Math.abs(r.lat)<25);
-            if(start) v.flyTo(start.id,4.35);
+            if(start) v.flyTo(start.id,lobbyDistance);
             v.onClick=inspect;
           }}/>
-          <Bearings/>
         </div>
         <div className="mapLegend">
-          <button aria-label={rotating?'Pause rotation':'Rotate globe'} title={rotating?'Pause rotation':'Rotate globe'} onClick={()=>setRotating(!rotating)}>{rotating?<Pause size={15}/>:<Play size={15}/>}</button>
+          <button aria-label={rotating?'Pause rotation':'Rotate globe'} title={rotating?'Pause rotation':'Rotate globe'} onClick={()=>setRotating(!rotating)}>{rotating?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}</button>
           {current ? <><b>{current.name}</b><code>{Math.abs(current.lat).toFixed(1)}°{current.lat<0?"S":"N"} {Math.abs(current.lon).toFixed(1)}°{current.lon<0?"W":"E"}</code>{owner?owner.name:current.holding?'Free city':current.terrain}
-            <button onClick={()=>{view.current?.flyTo(current.id,4.35);setRegion(null)}}>Reset</button></> : 'Drag to spin · Select a region'}
+            <button onClick={()=>{view.current?.flyTo(current.id,lobbyDistance);setRegion(null)}}>Reset</button></> : 'Drag to spin · Select a region'}
         </div>
       </div>
       <section className="launch">
         <h1>Dominion</h1>
+        <p>Make deals with rival nations and send secret orders. When the day ends, every army moves at once.</p>
         <div className="almanac">
           <div className="liveLine">{world && <i/>}{world?.name ?? 'Terra'} <span>Day {world?.outcome?.day ?? world?.day ?? '…'}</span></div>
-          {world && <div className="deadline">{world.outcome ? 'Game finished' : world.settings.manual ? 'Host-run turns' : <>Next turn in <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</div>}
+          {world && <div className="deadline"><Clock3 size={16} aria-hidden/>{world.outcome ? 'Game finished' : world.settings.manual ? 'Host-run turns' : <>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</div>}
         </div>
-        <p>Rule a nation in a world of rival players. Make deals, send secret orders and watch every army move at once.</p>
-        <a ref={play} className="launchPlay" href={destination}>{action}<ArrowRight/></a>
-        {!api.demo && <a className="launchLink" href="#/worlds">Create or join a world<ChevronRight/></a>}
-        <button className="launchLink" onClick={()=>document.querySelector('.training')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>Learn the orders<ChevronRight/></button>
+        <a ref={play} className="launchPlay" href={destination}>{action}<MoveRight size={28} strokeWidth={1.7}/></a>
+        <div className="launchLinks">
+          {!api.demo && <a href="#/worlds"><UsersRound size={18}/>Create or join a world</a>}
+          <button onClick={()=>document.querySelector('.training')?.scrollIntoView({behavior:reducedMotion()?'instant':'smooth'})}><BookOpen size={18}/>Learn the orders</button>
+        </div>
       </section>
     </div>
-    <div className="dispatches">
-      <section data-reveal=""><h2>Leading nations</h2>
-        {nations.length===0 && <p>No nations have been founded yet.</p>}
-        {nations.slice(0,5).map((n,i)=><button key={n.id} onClick={()=>{
-          const id=n.capital ?? world?.owner.findIndex(o=>o===n.id) ?? -1;
-          if(id>=0){inspect(id); document.querySelector('.planet')?.scrollIntoView({block:'center'})}
-        }}><small>{String(i+1).padStart(2,"0")}</small><Flag flag={n.flag} width={34}/><b>{n.name}</b>
-          {n.capital != null && <em>{map.regions[n.capital].name}</em>}<span>{n.holdings} {n.holdings===1?"holding":"holdings"}</span><ChevronRight size={16}/></button>)}
-      </section>
-    </div>
+    <section className="dispatches" aria-labelledby="leaders-title">
+      <div className="leadersHead">
+        <h2 id="leaders-title">Leading nations</h2>
+        {leaders.length > 0 && <span><MapPin size={15}/>Select a nation to visit its {leaders.every(n=>n.capital!=null)?'capital':'territory'}</span>}
+      </div>
+      {leaders.length===0 ? <p>{world ? 'No nations have been founded yet.' : 'Loading nations…'}</p> :
+        <div className="leaders">{leaders.map((n,i)=>{
+          const id = n.capital ?? world?.owner.findIndex(o=>o===n.id) ?? -1;
+          return <button key={n.id} disabled={id<0} onClick={()=>{
+            inspect(id);
+            lobby.current?.querySelector('.planet')?.scrollIntoView({block:'center'});
+          }}>
+            <small>{i+1}</small><Flag flag={n.flag} width={54}/>
+            <span><b>{n.name}</b>{n.capital != null && <><em>{map.regions[n.capital].name}</em>&nbsp;· </>}{n.holdings}&nbsp;{n.holdings===1?'holding':'holdings'}</span>
+            {id>=0 && <ChevronRight size={17}/>}
+          </button>;
+        })}</div>}
+    </section>
     <EraShowcase/>
     <DayCycle/>
     <Training/>

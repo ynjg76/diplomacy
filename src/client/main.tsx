@@ -16,7 +16,6 @@ import { Play } from './pages/Play.tsx';
 import { Chronicle, NationPage } from './pages/Info.tsx';
 import { ManualPage } from './components/Manual.tsx';
 import { TopNav } from './components/Nav.tsx';
-import { Compass } from './components/Art.tsx';
 
 document.documentElement.classList.toggle('night', prefs.get('dom-dark') === '1');
 function Router() {
@@ -69,7 +68,6 @@ function Boot() {
   }, []);
   if (!s) return (
     <div className="loader"><div>
-      <Compass className="compass" />
       <p className="smallcaps" style={{ fontSize: '1.2rem' }}>{err ? 'The map could not be drawn' : label}</p>
       {err && <p className="error">{err}</p>}
     </div></div>

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronLeft, ChevronRight, CircleHelp, Clock3, Compass as Dial, FlagTriangleRight, Globe2, History, House, Map, MessagesSquare, Minus, Plus, ScrollText, Settings, X, Stamp, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, CircleHelp, Clock3, FlagTriangleRight, Globe2, History, House, Map, MessagesSquare, Minus, Plus, ScrollText, Settings, X, Stamp, type LucideIcon } from 'lucide-react';
 import { Piece, type PieceName } from './Piece';
 import type { Flag as FlagSpec } from '../../shared/game.ts';
 
@@ -11,14 +11,8 @@ const tokens: Record<string,PieceName> = { legion:'legion', fleet:'fleet', holdi
   foot:'foot', ship:'ship', horse:'horse', gun:'gun', siege:'siege', bow:'bow', sub:'sub', carrier:'carrier', tank:'tank', plane:'plane', heli:'heli' };
 export function Icon({name,size=18}:{name:string;size?:number}) {
   if(tokens[name]) return <Piece name={tokens[name]} size={size+5}/>;
-  const Glyph = tools[name] ?? Dial;
+  const Glyph = tools[name] ?? CircleHelp;
   return <Glyph aria-hidden size={size} strokeWidth={1.8}/>;
-}
-export function Compass({className}:{className?:string}) {
-  return <span className={className}><Piece name="globe" size={64}/></span>;
-}
-export function Seal({size=40}:{size?:number}) {
-  return <Stamp size={size} aria-hidden/>;
 }
 
 const CHARGES: Record<string, string> = {

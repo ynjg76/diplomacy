@@ -25,7 +25,7 @@ export function GlobeHost({ onReady, autoRotate, interactive = true, fallback }:
   if (failed && fallback) return <>{fallback}</>;
   if (failed) return (
     <div className="globe-host globe-fallback" role="note">
-      <p>The map needs WebGL, which this browser has turned off or does not support. Try another browser, or turn on hardware acceleration in your browser settings.</p>
+      <p>The map needs WebGL. Turn on hardware acceleration or try another browser.</p>
     </div>
   );
   return <div className="globe-host" ref={ref} />;
