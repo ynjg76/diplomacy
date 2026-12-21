@@ -7,7 +7,8 @@ const tools: Record<string,LucideIcon> = {
   flag:FlagTriangleRight, globe:Globe2, history:History, home:House, map:Map, chat:MessagesSquare,
   minus:Minus, plus:Plus, scroll:ScrollText, gear:Settings, x:X, seal:Stamp,
 };
-const tokens: Record<string,PieceName> = { legion:'legion', fleet:'fleet', holding:'holding', move:'move', hold:'hold', convoy:'fleet', support:'support' };
+const tokens: Record<string,PieceName> = { legion:'legion', fleet:'fleet', holding:'holding', move:'move', hold:'hold', convoy:'fleet', support:'support',
+  foot:'foot', ship:'ship', horse:'horse', gun:'gun', siege:'siege', bow:'bow', sub:'sub', carrier:'carrier', tank:'tank', plane:'plane', heli:'heli' };
 export function Icon({name,size=18}:{name:string;size?:number}) {
   if(tokens[name]) return <Piece name={tokens[name]} size={size+5}/>;
   const Glyph = tools[name] ?? Dial;

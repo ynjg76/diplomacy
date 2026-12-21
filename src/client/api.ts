@@ -30,14 +30,14 @@ export class HttpApi implements Api {
   }
 }
 
-let rasterCache: { seed: number; raster: Uint16Array } | null = null;
+let rasterCache: { version: string; raster: Uint16Array } | null = null;
 export function rasterFor(map: GameMap) {
-  if (rasterCache?.seed === map.seed) return rasterCache.raster;
+  if (rasterCache?.version === map.version) return rasterCache.raster;
   const raster = buildRaster(map);
-  rasterCache = { seed: map.seed, raster };
+  rasterCache = { version: map.version, raster };
   return raster;
 }
-export function primeRaster(map: GameMap, raster: Uint16Array) { rasterCache = { seed: map.seed, raster }; }
+export function primeRaster(map: GameMap, raster: Uint16Array) { rasterCache = { version: map.version, raster }; }
 
 export async function makeApi(): Promise<Api> {
   if (import.meta.env.VITE_DEMO) {

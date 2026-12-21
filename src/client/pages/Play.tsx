@@ -1,5 +1,5 @@
 import { Tags } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
 import { Flag, Icon, Seal } from '../components/Art.tsx';
@@ -11,6 +11,8 @@ import type { GlobeView, Arrow } from '../globe/GlobeView.ts';
 import type { Order, Unit } from '../../shared/engine.ts';
 import type { DayReport } from '../../shared/game.ts';
 import { moveTargets, supportReach, convoyTargets, describeOrder } from '../../shared/rules.ts';
+import { rulesFor, setupOf } from '../../shared/setup.ts';
+import { eraById, roster, specOf } from '../../shared/eras.ts';
 
 type Mode = 'move' | 'support' | 'convoy' | null;
 const INK = '#16202b';
@@ -71,6 +73,11 @@ export function Play() {
   const myUnits = useMemo(() => units.filter((u) => u.nation === myId), [units, myId]);
   const nation = (id: number) => world?.nations.find((n) => n.id === id);
   const sel = selected !== null ? unitAt.get(selected) ?? null : null;
+  const setup = setupOf(world ?? {});
+  const era = eraById(setup.era);
+  /** The era's unit abilities for the board as it stands. */
+  const rules = useMemo(() => (world ? rulesFor(setup, map, world) : undefined), [world, map]);
+  const uname = (u?: Unit) => (u ? specOf(era, u).name.toLowerCase() : undefined);
 
   // ---------- order editing ----------
   const commit = (next: Map<number, Order>) => {
@@ -89,7 +96,7 @@ export function Play() {
   const setOrder = (o: Order, advance = true, also: Order[] = []) => {
     const next = new Map(orders); next.set(o.unit, o); for (const a of also) next.set(a.unit, a); commit(next);
     const u = unitAt.get(o.unit);
-    if (u) setLastSet({ text: describeOrder(map, o, u.type) + (also.length ? `, and ${also.map((a) => describeOrder(map, a, unitAt.get(a.unit)?.type)).join(', ')}` : ''), at: Date.now() });
+    if (u) setLastSet({ text: describeOrder(map, o, uname(u)) + (also.length ? `, and ${also.map((a) => describeOrder(map, a, uname(unitAt.get(a.unit)))).join(', ')}` : ''), at: Date.now() });
     if (!advance) return;
     const todo = myUnits.find((x) => !next.has(x.region) && x.region !== o.unit);
     if (todo) { setSelected(todo.region); setMode('move'); setHelper(null); g.current?.flyTo(todo.region); }
@@ -110,23 +117,23 @@ export function Play() {
   }, [sel, units, map]);
   const targets = useMemo(() => {
     if (!sel || !mode) return [] as number[];
-    if (mode === 'move') return moveTargets(map, sel, units);
+    if (mode === 'move') return moveTargets(map, sel, units, rules);
     if (mode === 'support') {
-      const reach = supportReach(map, sel);
-      if (helper === null) return units.filter((u) => u.region !== sel.region && u.nation !== 0 && (reach.includes(u.region) || moveTargets(map, u, units).some((t) => reach.includes(t)))).map((u) => u.region);
+      const reach = supportReach(map, sel, rules);
+      if (helper === null) return units.filter((u) => u.region !== sel.region && u.nation !== 0 && (reach.includes(u.region) || moveTargets(map, u, units, rules).some((t) => reach.includes(t)))).map((u) => u.region);
       const hu = unitAt.get(helper);
       if (!hu) return [];
-      return [...(reach.includes(helper) ? [helper] : []), ...moveTargets(map, hu, units).filter((t) => reach.includes(t))];
+      return [...(reach.includes(helper) ? [helper] : []), ...moveTargets(map, hu, units, rules).filter((t) => reach.includes(t))];
     }
     if (mode === 'convoy') {
       // only legions on the shores of the waters this fleet's chain covers, and only landings along them
       const shore = new Set(fleetChain.flatMap((s) => map.regions[s].adj));
-      if (helper === null) return units.filter((u) => u.type === 'legion' && u.nation !== 0 && shore.has(u.region) && convoyTargets(map, u, units).some((t) => shore.has(t))).map((u) => u.region);
+      if (helper === null) return units.filter((u) => u.type === 'legion' && u.nation !== 0 && shore.has(u.region) && convoyTargets(map, u, units, rules).some((t) => shore.has(t))).map((u) => u.region);
       const hu = unitAt.get(helper);
-      return hu ? convoyTargets(map, hu, units).filter((t) => shore.has(t)) : [];
+      return hu ? convoyTargets(map, hu, units, rules).filter((t) => shore.has(t)) : [];
     }
     return [];
-  }, [sel, mode, helper, units, map, fleetChain]);
+  }, [sel, mode, helper, units, map, fleetChain, rules]);
 
   useEffect(() => {
     if (!g.current) return;
@@ -184,7 +191,7 @@ export function Play() {
         else if (targets.includes(r)) {
           // the carried legion needs the matching move; set it too when the legion is ours
           const lu = unitAt.get(helper);
-          const also: Order[] = lu && lu.nation === myId && moveTargets(map, lu, units).includes(r) ? [{ kind: 'move', unit: helper, to: r }] : [];
+          const also: Order[] = lu && lu.nation === myId && moveTargets(map, lu, units, rules).includes(r) ? [{ kind: 'move', unit: helper, to: r }] : [];
           setOrder({ kind: 'convoy', unit: sel.region, target: helper, to: r }, true, also);
           return;
         }
@@ -205,7 +212,7 @@ export function Play() {
   const onDrag = (from: number, to: number) => {
     const u = unitAt.get(from);
     if (!u || u.nation !== myId) return;
-    if (moveTargets(map, u, units).includes(to)) { setOrder({ kind: 'move', unit: from, to }, false); }
+    if (moveTargets(map, u, units, rules).includes(to)) { setOrder({ kind: 'move', unit: from, to }, false); }
     else toast('That unit cannot reach there.');
   };
   // handlers read latest state through a ref
@@ -240,7 +247,7 @@ export function Play() {
         if (key === 'h') setOrder({ kind: 'hold', unit: sel.region });
         if (key === 'm') { setMode('move'); setHelper(null); }
         if (key === 's') { setMode('support'); setHelper(null); }
-        if (key === 'c' && sel.type === 'fleet' && map.regions[sel.region].type === 'sea') { setMode('convoy'); setHelper(null); }
+        if (key === 'c' && rules?.convoys !== false && sel.type === 'fleet' && map.regions[sel.region].type === 'sea') { setMode('convoy'); setHelper(null); }
       }
     };
     window.addEventListener('keydown', k);
@@ -280,7 +287,7 @@ export function Play() {
   else if (sel && mode === 'move') barText = 'Click a highlighted region to move there, or pick another order.';
   else if (sel && mode === 'support') barText = helper === null ? 'Click the unit you want to help.' : `Click where ${map.regions[helper].name} is going, or click it again to help it hold.`;
   else if (sel && mode === 'convoy') barText = helper === null ? (targets.length ? 'Click the legion to carry. Glowing legions can board.' : 'No legion stands on a coast of these waters, so there is nothing to carry yet.') : `Click the coast where ${map.regions[helper].name}’s legion lands.`;
-  else if (sel) barText = 'Current order: ' + describeOrder(map, orders.get(sel.region) ?? { kind: 'hold', unit: sel.region }, sel.type);
+  else if (sel) barText = 'Current order: ' + describeOrder(map, orders.get(sel.region) ?? { kind: 'hold', unit: sel.region }, uname(sel));
 
   return (
     <div className={`game ${leftOpen ? '' : 'left-closed'} ${rightOpen ? '' : 'right-closed'} m-${mPanel}`}>
@@ -380,7 +387,7 @@ export function Play() {
                 hoverUnit.nation === myId ? 'Your unit must leave for this move to succeed.' :
                 'A lone attack ties a basic defence. Add support to beat a holding unit.'}
             </div>}
-            {hoverUnit && <div className="tt-unit"><Icon name={hoverUnit.nation === 0 ? 'holding' : hoverUnit.type} size={14} />{hoverUnit.nation === 0 ? 'Garrison' : `${cap(hoverUnit.type)} of ${hoverUnit.nation === n.id ? 'yours' : nation(hoverUnit.nation)?.name}`}</div>}
+            {hoverUnit && <div className="tt-unit"><Icon name={hoverUnit.nation === 0 ? 'holding' : specOf(era, hoverUnit).icon} size={14} />{hoverUnit.nation === 0 ? 'Garrison' : `${specOf(era, hoverUnit).name}${hoverUnit.held && rules?.holdBonus?.(hoverUnit) ? ' (dug in)' : ''} of ${hoverUnit.nation === n.id ? 'yours' : nation(hoverUnit.nation)?.name}`}</div>}
           </div>
         )}
         <div className="maptools" role="toolbar" aria-label="Map">
@@ -426,8 +433,7 @@ export function Play() {
             <h4>On the map</h4>
             <div className="keygrid">
               <svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke={INK} strokeWidth="1.6" /></svg><span>Holding (a city that counts for supply)</span>
-              <Icon name="legion" size={16} /><span>Legion, moves on land</span>
-              <Icon name="fleet" size={16} /><span>Fleet, moves at sea and along coasts</span>
+              {roster(era, setup.complexity).map((u) => <Fragment key={u.id}><Icon name={u.icon} size={16} /><span><b>{u.name}</b>, {u.about.charAt(0).toLowerCase() + u.about.slice(1)}</span></Fragment>)}
               <svg width="16" height="16"><path d="M5 14V6l3-2 3 2v8z" fill="#c9ced3" stroke={INK} /></svg><span>Free city garrison</span>
             </div>
             <h4>Shortcuts</h4>
@@ -446,9 +452,9 @@ export function Play() {
             {sel ? (
               <>
                 <div className="what">
-                  <span className="unitbadge" style={{ ['--nc' as any]: n.color }}><Icon name={sel.type} size={18} /></span>
+                  <span className="unitbadge" style={{ ['--nc' as any]: n.color }}><Icon name={specOf(era, sel).icon} size={18} /></span>
                   <span>
-                    <b>{cap(sel.type)} in {map.regions[sel.region].name}</b>
+                    <b title={specOf(era, sel).about}>{specOf(era, sel).name} in {map.regions[sel.region].name}</b>
                     <small>
                       {(mode === 'support' || mode === 'convoy') && <span className="stepno">Step {helper === null ? 1 : 2} of 2</span>}
                       {barText}
@@ -469,7 +475,7 @@ export function Play() {
                     ['hold', 'Hold', 'H', () => setOrder({ kind: 'hold', unit: sel.region })],
                     ['move', 'Move', 'M', () => { setMode('move'); setHelper(null); }],
                     ['support', 'Support', 'S', () => { setMode('support'); setHelper(null); }],
-                    ...(sel.type === 'fleet' && map.regions[sel.region].type === 'sea' ? [['convoy', 'Convoy', 'C', () => { setMode('convoy'); setHelper(null); }]] : []),
+                    ...(rules?.convoys !== false && sel.type === 'fleet' && map.regions[sel.region].type === 'sea' ? [['convoy', 'Convoy', 'C', () => { setMode('convoy'); setHelper(null); }]] : []),
                   ] as [string, string, string, () => void][]).map(([k, label, key, fn]) => (
                     <button key={k} className={mode === k ? 'on' : ''} onClick={fn} title={`${label} (${key})`} aria-pressed={mode === k}>
                       <Icon name={k} size={16} />{label}<span className="kbd">{key}</span>

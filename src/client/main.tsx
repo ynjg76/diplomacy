@@ -3,8 +3,9 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './interface.css';
-import { makeApi, rasterFor, type Api } from './api.ts';
-import type { GameMap } from '../shared/mapgen.ts';
+import { makeApi, primeRaster, rasterFor, type Api } from './api.ts';
+import { generateMap, type GameMap } from '../shared/mapgen.ts';
+import { mapOptions, type WorldSetup } from '../shared/setup.ts';
 import { AppProvider, useApp, useRoute } from './state.tsx';
 import { Landing } from './pages/Landing.tsx';
 import { Auth, ChooseName, ResetPassword } from './pages/Auth.tsx';
@@ -36,11 +37,25 @@ function Router() {
 function Boot() {
   const [s, setS] = useState<{ api: Api; map: GameMap } | null>(null);
   const [err, setErr] = useState('');
+  const [label, setLabel] = useState('Drawing the coasts of Terra…');
   useEffect(() => {
     (async () => {
       const api = await makeApi();
+      // a private world may have its own generated map: build it here from its seed
+      let map: GameMap | null = null;
+      if (!api.demo && sessionStorage.getItem('dominion.room')) {
+        const w = await api.call<{ name: string; setup?: WorldSetup }>('world').catch(() => null);
+        const opts = w?.setup ? mapOptions(w.setup) : null;
+        if (w?.setup && opts) {
+          setLabel(`Drawing the coasts of ${w.name}…`);
+          await new Promise((r) => setTimeout(r, 30));
+          const g = generateMap(w.setup.seed, opts);
+          primeRaster(g.map, g.raster);
+          map = g.map;
+        }
+      }
       await new Promise((r) => setTimeout(r, 30)); // let the loader paint
-      const map = await api.loadMap();
+      map ??= await api.loadMap();
       rasterFor(map);
       setS({ api, map });
     })().catch((e) => setErr(String(e?.message || e)));
@@ -48,7 +63,7 @@ function Boot() {
   if (!s) return (
     <div className="loader"><div>
       <Compass className="compass" />
-      <p className="smallcaps" style={{ fontSize: '1.2rem' }}>{err ? 'The map could not be drawn' : 'Drawing the coasts of Terra…'}</p>
+      <p className="smallcaps" style={{ fontSize: '1.2rem' }}>{err ? 'The map could not be drawn' : label}</p>
       {err && <p className="error">{err}</p>}
     </div></div>
   );
