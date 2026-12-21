@@ -45,7 +45,7 @@ const TERRAIN: Record<string, string> = {
   mountains: '#c9bea6', tundra: '#e2e3dc', marsh: '#cfd8bd', shallows: '#d5e1fa', deep: '#c3d3f4', ice: '#f5f7fb',
 };
 /** Paints a flat (equirectangular) picture of a map onto a canvas. */
-function paint(canvas: HTMLCanvasElement, map: GameMap, raster: Uint16Array) {
+export function paint(canvas: HTMLCanvasElement, map: GameMap, raster: Uint16Array) {
   const w = canvas.width, h = canvas.height, sx = RASTER_W / w, sy = RASTER_H / h;
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(w, h);
