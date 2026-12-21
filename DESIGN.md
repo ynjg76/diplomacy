@@ -27,6 +27,8 @@ The globe carries the colour. The interface around it stays quiet: white paper, 
 
 **Motion.** A press goes down in 35 ms and returns in 160 ms without bouncing. A click on the map opens one thin ring. Pages appear at once, panels fade in under 250 ms, and the lessons and replays move units because that is what they explain. Nothing else moves by itself except the slowly turning lobby globe, which can be paused. Don't add bounces, hops, stamps or hover lifts. Respect reduced motion.
 
+**Lessons.** The four orders on the landing page play on a real corner of Terra (`src/client/lessonmap.json`, cut from the map by `scripts/build-lesson-map.ts`) with the game's own tokens and arrows. Each frame in `Lessons.tsx` is drawn from one clock, and the written steps follow it. Units travel along their arrows; they don't tilt, wobble or bounce.
+
 Use Lucide for utility actions and Radix tabs for the lesson selector. The lobby can project the terrain onto a canvas when WebGL is unavailable. Pause rendering offscreen.
 
 ## Review
