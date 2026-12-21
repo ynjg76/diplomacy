@@ -148,7 +148,7 @@ export const CHAPTERS: Chapter[] = [
     body: ({ inGame, onTour }) => (<>
       <p>Each game day, nations negotiate and write secret orders. All orders resolve together. Check the clock or the host-run indicator before you seal.</p>
       <ol className="steps">
-        <li><b>Find your nation.</b> Your units have a gold ring and your borders glow. The house button on the right of the map flies you home.</li>
+        <li><b>Find your nation.</b> Your units have a gold ring and your borders have a bright inner edge. The house button on the right of the map flies you home.</li>
         <li><b>Give each unit an order.</b> Select a unit on the map or in Orders. Pick a highlighted destination or choose one from the list.</li>
         <li><b>Go for a free city.</b> Free cities have one guard. Move one unit in and have a second unit support that move: two beats one.</li>
         <li><b>Talk to your neighbours.</b> Open Diplomacy or tap Chat on a phone. Send a direct message, speak publicly or coordinate in a coalition. Promises are not enforced, so choose who to trust.</li>

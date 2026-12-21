@@ -8,7 +8,7 @@ export type Layer = [Paint, string];
 export type Domain = 'land' | 'sea' | 'air';
 
 export const INK = '#16202b';
-const FILL: Partial<Record<Paint, string>> = { w: '#ffffff', g: '#b9c7d1', y: '#fad266', o: '#d39b58', k: INK };
+const FILL: Partial<Record<Paint, string>> = { w: '#ffffff', g: '#b9c7d1', y: '#f0d28a', o: '#cbb18a', k: INK };
 
 const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 const box = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}z`;
@@ -249,10 +249,10 @@ export const domainOf = (u: { base: 'legion' | 'fleet'; air?: boolean }): Domain
 
 /** SVG attributes of a layer. A white line is two strokes: its ink casing, then the line. */
 export function strokesOf([paint]: Layer): { fill: string; stroke: string; width: number }[] {
-  if (paint === 's') return [{ fill: 'none', stroke: INK, width: 7.5 }, { fill: 'none', stroke: '#ffffff', width: 3.2 }];
-  if (paint === 'l') return [{ fill: 'none', stroke: INK, width: 2.4 }];
+  if (paint === 's') return [{ fill: 'none', stroke: INK, width: 6.4 }, { fill: 'none', stroke: '#ffffff', width: 3 }];
+  if (paint === 'l') return [{ fill: 'none', stroke: INK, width: 1.9 }];
   if (paint === 'k') return [{ fill: INK, stroke: 'none', width: 0 }];
-  return [{ fill: FILL[paint]!, stroke: INK, width: 2.6 }];
+  return [{ fill: FILL[paint]!, stroke: INK, width: 1.9 }];
 }
 
 /** Paints a drawing onto a canvas whose units are the 64 x 64 grid. */

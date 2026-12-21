@@ -23,10 +23,6 @@ function useSeen<T extends HTMLElement>() {
   return [ref, seen] as const;
 }
 
-/** Each era's tab takes one of the globe's terrain colours. */
-const GROUND = ['#f0d797', '#7dbe8c', '#8fcbe3', '#d0e3b7', '#c3beb5', '#bec797', '#e7b48c', '#a9d6c9'];
-/** Counters in the showcase wear different nations' colours, as they would on the map. */
-const NATION = ['#c2452d', '#2158b0', '#2a7a58', '#8a4b8f', '#b5701f', '#2b8791', '#8c3b52'];
 
 export function EraShowcase() {
   const [i, setI] = useState(1);
@@ -53,15 +49,15 @@ export function EraShowcase() {
         {ERAS.map((e, k) => {
           const face = e.units[e.units.length - 1];
           return (
-            <button key={e.id} role="tab" id={`era-tab-${e.id}`} aria-controls="era-panel" aria-selected={k === i} tabIndex={k === i ? 0 : -1} style={{ ['--ground' as any]: GROUND[k] }} onClick={() => setI(k)}>
-              <UnitToken era={e.id} unit={face} color={NATION[k % NATION.length]} size={54} />
+            <button key={e.id} role="tab" id={`era-tab-${e.id}`} aria-controls="era-panel" aria-selected={k === i} tabIndex={k === i ? 0 : -1} onClick={() => setI(k)}>
+              <UnitToken era={e.id} unit={face} size={46} />
               <b>{e.name}</b>
               <small>{e.years}</small>
             </button>
           );
         })}
       </div>
-      <article className="eraPanel" id="era-panel" key={era.id} role="tabpanel" aria-labelledby={`era-tab-${era.id}`} style={{ ['--ground' as any]: GROUND[i] }}>
+      <article className="eraPanel" id="era-panel" key={era.id} role="tabpanel" aria-labelledby={`era-tab-${era.id}`}>
         <div className="eraIntro">
           <h3>{era.summary}</h3>
           <p>{era.weaponry}</p>
@@ -69,9 +65,9 @@ export function EraShowcase() {
           {era.rules.map((r) => <p className="eraRule" key={r.id}><b>{r.name}.</b> {r.text}</p>)}
         </div>
         <ul className="eraUnits">
-          {era.units.map((u, k) => (
-            <li key={u.id} style={{ ['--k' as any]: k }}>
-              <UnitToken era={era.id} unit={u} color={NATION[k % NATION.length]} size={68} />
+          {era.units.map((u) => (
+            <li key={u.id}>
+              <UnitToken era={era.id} unit={u} size={56} />
               <span><b>{u.name}</b><small>{u.about}</small></span>
             </li>
           ))}
@@ -119,11 +115,6 @@ function ShapeCycler({ active }: { active: boolean }) {
     }, 30);
     return () => clearTimeout(t);
   }, [shape, active]);
-  useEffect(() => {
-    if (!active || reducedMotion()) return;
-    const t = setInterval(() => setShape((s) => LAND_SHAPES[(LAND_SHAPES.indexOf(s) + 1) % LAND_SHAPES.length]), 3400);
-    return () => clearInterval(t);
-  }, [active]);
   return (
     <figure className="shapeCycler">
       <canvas key={shape} ref={canvas} width={480} height={240} aria-label={`A generated ${LAND_LABELS[shape].toLowerCase()} world`} />

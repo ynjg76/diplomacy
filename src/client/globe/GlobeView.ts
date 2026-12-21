@@ -147,8 +147,7 @@ const frag = /* glsl */ `
       if (myEdge) {
         float c = 1.0 - smoothstep(2.0, 3.0, epx);
         float glow = (1.0 - smoothstep(3.0, 9.0, epx)) * (1.0 - c);
-        float breathe = 0.55 + 0.25 * sin(uTime * 2.2);
-        col = mix(col, vec3(1.0, 0.98, 0.9), breathe * glow);
+        col = mix(col, vec3(1.0, 0.98, 0.9), 0.5 * glow);
         col = mix(col, st.rgb * 0.42, 0.95 * c);
       } else if (nationEdge) {
         vec3 nc = (owned > 0.5 ? st.rgb : st2.rgb) * 0.5;
@@ -165,10 +164,9 @@ const frag = /* glsl */ `
         col = mix(col, vec3(0.2, 0.3, 0.38), (0.12 + 0.17 * uDetail) * c);
       }
     }
-    // highlights: legal targets pulse, selection glows
-    float pulse = 0.5 + 0.5 * sin(uTime * 4.0);
-    if (uAnyHi > 0.5 && hi.r < 0.5 && hi.g < 0.5) col *= 0.8;
-    if (hi.r > 0.5) col = mix(col, vec3(0.98, 0.82, 0.4), 0.58 + 0.16 * pulse);
+    // highlights: legal targets are yellow, the selection is pale
+        if (uAnyHi > 0.5 && hi.r < 0.5 && hi.g < 0.5) col *= 0.8;
+    if (hi.r > 0.5) col = mix(col, vec3(0.98, 0.82, 0.4), 0.6);
     if (hi.g > 0.5) col = mix(col, vec3(1.0, 0.97, 0.88), 0.4);
     if (hi.b > 0.5) col = mix(col, vec3(1.0), 0.16);
     if (hi.a > 0.5 && hi.a < 0.9) col = mix(col, vec3(0.98, 0.82, 0.4), 0.74); // land that comes with a starting spot
@@ -491,11 +489,11 @@ export class GlobeView {
     if (domain) {
       const chip = new Path2D(CHIP[domain]);
       if (mine) {
-        x.strokeStyle = INK; x.lineWidth = 12; x.stroke(chip);
-        x.strokeStyle = '#fad266'; x.lineWidth = 8; x.stroke(chip);
+        x.strokeStyle = INK; x.lineWidth = 9; x.stroke(chip);
+        x.strokeStyle = '#f3d98f'; x.lineWidth = 6.5; x.stroke(chip);
       }
-      x.save(); x.translate(0, 4); x.fillStyle = INK; x.strokeStyle = INK; x.lineWidth = 3; x.fill(chip); x.stroke(chip); x.restore();
-      x.fillStyle = color; x.fill(chip); x.strokeStyle = INK; x.lineWidth = 3; x.stroke(chip);
+      x.save(); x.translate(0, 2); x.fillStyle = INK; x.strokeStyle = INK; x.lineWidth = 2; x.fill(chip); x.stroke(chip); x.restore();
+      x.fillStyle = color; x.fill(chip); x.strokeStyle = INK; x.lineWidth = 2; x.stroke(chip);
       x.translate(6.7, 6.7); x.scale(0.79, 0.79);
     }
     paintArt(x, art);
@@ -523,9 +521,6 @@ export class GlobeView {
     }
   }
   // ---------- touch feedback ----------
-  private hops = new Map<number, number>();
-  /** The token in this region hops, as if picked up and put down. */
-  hop(region: number) { if (!this.motion.matches) this.hops.set(region, performance.now()); }
   private pings: { ring: THREE.Mesh; t0: number }[] = [];
   /** A flat ring opens where the map was clicked. */
   ping(region: number, color = '#ffffff') {
@@ -704,22 +699,14 @@ export class GlobeView {
     for (const c of this.unitGroup.children) {
       const u = c.userData.unit as Unit;
       const k = u.nation === 0 ? 0.66 : u.nation === this.mine ? 1.08 : 1;
-      let lift = 0, squash = 1;
-      const t0 = this.hops.get(u.region);
-      if (t0 !== undefined) {
-        const h = (now - t0) / 280;
-        if (h >= 1) this.hops.delete(u.region);
-        else { lift = Math.sin(Math.PI * h) * 0.32; squash = h > 0.8 ? 1 - Math.sin(Math.PI * (h - 0.8) / 0.2) * 0.14 : 1; }
-      }
-      c.scale.set(tok * k * (2 - squash), tok * k * squash, 1);
-      (c as THREE.Sprite).center.y = 0.08 - lift;
+      c.scale.set(tok * k, tok * k, 1);
       c.visible = (!this.anim || !c.userData.waiting) && this.faces(c.position);
     }
     this.arrowGroup.children.forEach((c) => { if (c.userData.hold) c.scale.setScalar(s); });
     this.pings = this.pings.filter(({ ring, t0 }) => {
-      const k = (now - t0) / 420;
+      const k = (now - t0) / 300;
       if (k >= 1) { this.scene.remove(ring); (ring.material as THREE.Material).dispose(); return false; }
-      ring.scale.setScalar(s * (0.35 + 1.15 * (1 - Math.pow(1 - k, 3))));
+      ring.scale.setScalar(s * (0.35 + 0.75 * (1 - Math.pow(1 - k, 3))));
       (ring.material as THREE.MeshBasicMaterial).opacity = 1 - k * k;
       return true;
     });
@@ -760,7 +747,7 @@ export class GlobeView {
       if (!p) continue;
       ctx.beginPath(); ctx.arc(p.x, p.y - half, half * 1.7, 0, Math.PI * 2);
       ctx.lineWidth = 7; ctx.strokeStyle = 'white'; ctx.stroke();
-      ctx.lineWidth = 4; ctx.strokeStyle = '#d3432c'; ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeStyle = '#b8452f'; ctx.stroke();
     }
     for (const n of this.nations) {
       if (n.capital == null || this.overlay?.layer === 'terrain') continue;
@@ -769,7 +756,7 @@ export class GlobeView {
     }
     for (const [id, pin] of Object.entries(this.overlay?.pins ?? {})) {
       const p = point(+id);
-      if (p) badge(p.x + (held.has(+id) ? half * 1.25 : 0), p.y - (held.has(+id) ? half * 1.75 : 0), '#2158b0', pin === 'Danger' ? '!' : pin[0]);
+      if (p) badge(p.x + (held.has(+id) ? half * 1.25 : 0), p.y - (held.has(+id) ? half * 1.75 : 0), '#24549c', pin === 'Danger' ? '!' : pin[0]);
     }
     ctx.restore();
   }

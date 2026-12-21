@@ -20,7 +20,7 @@ import { basicUnit, eraById, roster, specOf } from '../../shared/eras.ts';
 type Mode = 'move' | 'support' | 'convoy' | null;
 const INK = '#16202b';
 /** One colour per order, the same on the map's arrows, the order buttons and the order list. */
-const ORDER_COLOR: Record<Order['kind'], string> = { move: '#d3432c', support: '#2a8a5a', convoy: '#2158b0', hold: '#fad266' };
+const ORDER_COLOR: Record<Order['kind'], string> = { move: '#b8452f', support: '#3b7d5b', convoy: '#24549c', hold: '#f3d98f' };
 /** Where units really went that day: successful moves and retreats. */
 const movesOf = (r: DayReport) => [
   ...r.results.flatMap((x) => (x.order.kind === 'move' && x.success ? [{ from: x.order.unit, to: x.order.to }] : [])),
@@ -110,7 +110,6 @@ export function Play() {
   /** Record an order, then move straight on to the next unit that still needs one. */
   const setOrder = (o: Order, advance = true, also: Order[] = []) => {
     const next = new Map(orders); next.set(o.unit, o); for (const a of also) next.set(a.unit, a); commit(next);
-    for (const x of [o, ...also]) g.current?.hop(x.unit);
     const u = unitAt.get(o.unit);
     if (u) setLastSet({ text: describeOrder(map, o, uname(u)) + (also.length ? `, and ${also.map((a) => describeOrder(map, a, uname(unitAt.get(a.unit)))).join(', ')}` : ''), at: Date.now() });
     if (!advance) return;
@@ -210,7 +209,7 @@ export function Play() {
         return;
       }
     }
-    if (u && u.nation === myId) { g.current?.hop(r); setSelected(r); setMode('move'); setHelper(null); return; }
+    if (u && u.nation === myId) { setSelected(r); setMode('move'); setHelper(null); return; }
     finish();
     if (!leftOpen || left !== 'region') { setLeft('region'); setMPanel('left'); setLeftOpen(true); }
   };
@@ -449,7 +448,7 @@ export function Play() {
         </div>
         {tour !== null && !replay && (() => {
           const steps: [string, string][] = [
-            [`This is ${n.name}`, 'Your units wear a gold ring and your borders glow. Hover any region to see who owns it. The house button on the right always brings you back here.'],
+            [`This is ${n.name}`, 'Your units wear a gold ring and your borders have a bright inner edge. Hover any region to see who owns it. The house button on the right always brings you back here.'],
             ['Give each unit an order', 'Select a unit on the map or in Orders. Pick a highlighted region or use Choose destination. The order bar shows the actions available to that unit.'],
             ['Take a free city', 'Free cities have one guard. Move one unit in and have a second unit support that move. Two beats one, and the city is yours.'],
             ['Seal your orders', `Press Seal at the top. Units without orders hold. ${timing}`],

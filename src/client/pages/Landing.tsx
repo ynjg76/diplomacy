@@ -39,16 +39,16 @@ function Training() {
     {lessons.map(([name,title,body,result],i)=><Tabs.Content key={name} value={String(i)}>
       <div className={'practice scenario'+i} key={run} aria-hidden>
         <svg viewBox="0 0 600 340" preserveAspectRatio="none" className="ground">
-          <path fill="#d0e3b7" d="M0 0H214L238 96 196 168 232 250 206 340H0z"/>
-          <path fill={i===3?'#6fc4e2':'#f0d797'} d="M214 0H398L372 88 408 172 378 262 402 340H206L232 250 196 168 238 96z"/>
-          <path fill="#bec797" d="M398 0H600V340H402L378 262 408 172 372 88z"/>
-          {i!==3&&<path fill="#7dbe8c" d="M214 0H398L372 88 238 96z"/>}
+          <path fill="#e3ebda" d="M0 0H214L238 96 196 168 232 250 206 340H0z"/>
+          <path fill={i===3?'#c3dfe8':'#efe6cf'} d="M214 0H398L372 88 408 172 378 262 402 340H206L232 250 196 168 238 96z"/>
+          <path fill="#dadfc9" d="M398 0H600V340H402L378 262 408 172 372 88z"/>
+          {i!==3&&<path fill="#cadbc8" d="M214 0H398L372 88 238 96z"/>}
         </svg>
-        <div className="tile origin"><Token id="legion" domain="land" color="#c2452d" size={64}/></div>
-        <div className="tile middle">{i===3&&<Token id="fleet" domain="sea" color="#c2452d" size={64}/>}</div>
+        <div className="tile origin"><Token id="legion" domain="land" color="#24549c" size={64}/></div>
+        <div className="tile middle">{i===3&&<Token id="fleet" domain="sea" color="#24549c" size={64}/>}</div>
         <div className="tile fort"><small>{i===3?"Empty coast":"Free city"}</small>{i!==3&&<Keep size={58}/>}</div>
-        {(i===1||i===2)&&<div className="tile ally"><small>Ally</small><Token id="legion" domain="land" color="#2a7a58" size={56}/></div>}
-        {i===2&&<div className="tile rival"><small>Rival</small><Token id="legion" domain="land" color="#8a4b8f" size={56}/></div>}
+        {(i===1||i===2)&&<div className="tile ally"><small>Ally</small><Token id="legion" domain="land" color="#5d84bb" size={56}/></div>}
+        {i===2&&<div className="tile rival"><small>Rival</small><Token id="legion" domain="land" color="#b23f2c" size={56}/></div>}
       </div>
       <section><h3>{title}</h3><p>{body}</p><div className="result"><strong key={run}>{result}</strong>
       <button onClick={()=>setRun(r=>r+1)}><RotateCcw size={16}/>Replay</button></div></section>

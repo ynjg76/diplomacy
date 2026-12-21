@@ -1,43 +1,40 @@
 @import './fonts.css';
 
-/* The interface uses the globe's own colours, flat and edged in the same ink. Nations' flags and the map
+/* The interface keeps to ink, white, one pale sea tint and cobalt, with yellow for "picked" and red for sealing. Nations' flags and the map
    keep their colours in both themes. */
 :root {
   --ink: #16202b;
   --ink-2: #344452;
   --ink-3: #52626f;
   --paper: #ffffff;
-  --paper-2: #e6f4f8;
-  --paper-3: #cbe7f0;
+  --paper-2: #f0f5f7;
+  --paper-3: #e3edf1;
   --field: #ffffff;
-  --rule: #c5d7de;
-  --rule-2: #7d909c;
-  /* sea, shallows and land, as painted on the globe */
-  --sea: #2158b0;
-  --sea-2: #174287;
+  --rule: #d5dfe4;
+  --rule-2: #94a3ad;
+  --sea: #24549c;
+  --sea-2: #1a3f78;
   --on-sea: #ffffff;
-  --sky: #a9dcec;
-  --sand: #f3dda3;
-  --plain: #d5e7bd;
-  --leaf: #7dbe8c;
-  --line: #16202b;
+  --unit: #24549c;
+  --sky: #d3e6ec;
+  --line: #40505e;
   /* yellow is always "picked" or "you can go here", on the map and off it */
-  --pick: #fad266;
-  --sea-wash: #ffeeb8;
+  --pick: #f3d98f;
+  --sea-wash: #fbf2d6;
   /* red is orders going out: attacks, sealing, warnings */
-  --rust: #c23a24;
-  --rust-2: #8f2615;
+  --rust: #b23f2c;
+  --rust-2: #862c1d;
   --oxblood: #b32d1a;
   --verdigris: #1d6b45;
   --brass: #fad266;
   --brass-2: #7a5200;
-  --lift: 0 0 0 1.5px var(--line);
-  --lift-sm: 0 0 0 1.5px var(--line);
+  --lift: 0 0 0 1px var(--line);
+  --lift-sm: 0 0 0 1px var(--line);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --spring: cubic-bezier(0.3, 0.7, 0.4, 1.5);
-  --r-lg: 12px;
-  --r-md: 9px;
-  --r-sm: 6px;
+  --spring: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --r-lg: 9px;
+  --r-md: 7px;
+  --r-sm: 5px;
   --serif: 'Gabarito Variable', 'Trebuchet MS', sans-serif;
   --sans: 'Sofia Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: var(--sans);
@@ -58,11 +55,9 @@
   --sea-2: #4f9dba;
   --on-sea: #10243f;
   --sky: #0c264b;
-  --sand: #173a6c;
-  --plain: #11305c;
-  --leaf: #1b4a78;
   --line: #061529;
-  --sea-wash: #6a5a1c;
+  --sea-wash: #2a4f83;
+  --unit: #2f68b8;
   --rust: #ffa592;
   --rust-2: #c9705c;
   --oxblood: #ffb3a4;

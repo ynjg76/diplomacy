@@ -18,11 +18,11 @@ export function Piece({ name, size = 32 }: { name: PieceName; size?: number }) {
 export function UnitToken({ era, unit, color, size = 40 }: { era: EraId; unit: Pick<UnitSpec, 'id' | 'base' | 'air'>; color?: string; size?: number }) {
   return <Token era={era} id={unit.id} domain={domainOf(unit)} color={color} size={size} />;
 }
-export function Token({ era = 'medieval', id, domain, color = 'var(--sea)', size = 40 }: { era?: EraId; id: string; domain: Domain; color?: string; size?: number }) {
+export function Token({ era = 'medieval', id, domain, color = 'var(--unit)', size = 40 }: { era?: EraId; id: string; domain: Domain; color?: string; size?: number }) {
   return (
-    <svg className="token" width={size} height={size} viewBox="0 0 64 68" aria-hidden>
-      <path d={CHIP[domain]} transform="translate(0 4)" fill={INK} stroke={INK} strokeWidth="3" />
-      <path d={CHIP[domain]} fill={color} stroke={INK} strokeWidth="3" />
+    <svg className="token" width={size} height={size} viewBox="0 0 64 66" aria-hidden>
+      <path d={CHIP[domain]} transform="translate(0 2)" fill={INK} stroke={INK} strokeWidth="1.8" />
+      <path d={CHIP[domain]} fill={color} stroke={INK} strokeWidth="1.8" />
       <g transform="translate(6.7 6.7) scale(.79)" strokeLinejoin="round" strokeLinecap="round">
         <Layers art={artFor(era, id)} />
       </g>
