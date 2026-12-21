@@ -68,21 +68,19 @@ const frag = /* glsl */ `
   float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 
-  // a border line: anti-aliased for the atlas look; in the pixel look the scene is drawn at
-  // low resolution and every line is a hard edge w pixels from the border
-  float edgeLine(float epx, float a, float b, float w) {
-    return uPixel > 0.5 ? step(epx, w) : 1.0 - smoothstep(a, b, epx);
-  }
-  // 4x4 ordered dither, for banding gradients into a limited palette
-  float bayer(vec2 f) {
-    ivec2 q = ivec2(mod(f, 4.0));
-    int i = q.x + q.y * 4;
-    const float M[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-    return (M[i] + 0.5) / 16.0;
+  // a border line: anti-aliased in screen pixels for the atlas look; in the pixel look, a hard
+  // edge measured in map blocks, so lines come out stair-stepped like the rest of the world
+  float edgeLine(float epx, float bpx, float a, float b, float w) {
+    return uPixel > 0.5 ? step(bpx, w) : 1.0 - smoothstep(a, b, epx);
   }
 
   void main() {
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    vec2 uvRaw = uv;
+    // pixel look: the whole map is sampled on a coarse grid of square blocks
+    vec2 B = floor(uSize * 0.5);
+    vec2 block = floor(uv * B);
+    if (uPixel > 0.5) uv = (block + 0.5) / B;
     float lat = (0.5 - uv.y) * 3.14159265, lon = uv.x * 6.2831853 - 3.14159265;
     vec3 v = vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon));
     vec3 p = warp(v);
@@ -103,6 +101,14 @@ const frag = /* glsl */ `
     // pixel size in the same units, from the (continuous) warped position: fwidth(e) itself
     // jumps where the candidate pair changes and would paint specks along texel edges
     float fw = max(max(length(dFdx(p)), length(dFdy(p))), 1e-7);
+    float blockW = 3.14159265 / B.y;
+    if (uPixel > 0.5) {
+      // derivatives of the snapped position are zero inside a block, so measure on the raw one
+      float rlat = (0.5 - uvRaw.y) * 3.14159265, rlon = uvRaw.x * 6.2831853 - 3.14159265;
+      vec3 rv = vec3(cos(rlat) * cos(rlon), sin(rlat), -cos(rlat) * sin(rlon));
+      fw = max(max(length(dFdx(rv)), length(dFdy(rv))), blockW);
+    }
+    float bpx = e / blockW; // distance to the border in blocks
 
     vec4 st = fetch(uState, id), hi = fetch(uHi, id), info = fetch(uInfo, id);
     // state alpha: 0 unowned, ~0.78 the player's own nation, 1 any other nation
@@ -112,7 +118,13 @@ const frag = /* glsl */ `
     // same kind only, so sea colour never bleeds over a coast (and vice versa)
     vec3 base;
     float texelsPerPx = max(fwidth(uv.x) * uSize.x, fwidth(uv.y) * uSize.y);
-    if (texelsPerPx > 0.9) base = texture(uBase, uv).rgb;
+    if (uPixel > 0.5) {
+      // one flat colour per block, from a mip level that averages the block's texels,
+      // with a little per-block shading like a hand-placed tile
+      base = textureLod(uBase, uv, 1.5).rgb;
+      base *= 0.94 + 0.1 * hash(block);
+    }
+    else if (texelsPerPx > 0.9) base = texture(uBase, uv).rgb;
     else {
       vec2 f = uv * uSize - 0.5; ivec2 i0 = ivec2(floor(f)); vec2 fr = fract(f);
       vec3 acc = vec3(0); float wsum = 0.0;
@@ -124,9 +136,9 @@ const frag = /* glsl */ `
         acc += texelFetch(uBase, t, 0).rgb * w; wsum += w;
       }
       base = acc / wsum;
-      // fine paper grain so close-ups never look smeared (the pixel look dithers instead)
+      // fine paper grain so close-ups never look smeared
       float g = vnoise(uv * uSize * 6.0) * 0.6 + vnoise(uv * uSize * 17.0) * 0.4;
-      if (uPixel < 0.5) base *= 0.965 + 0.07 * g;
+      base *= 0.965 + 0.07 * g;
     }
     vec3 col = base;
     if (k1 == 0.0) {
@@ -135,12 +147,9 @@ const frag = /* glsl */ `
       float dd = texture(uDist, uv).r / sqrt(stretch);
       float fd = max(fwidth(dd), 1e-4);
       if (uPixel > 0.5) {
-        // shallows in two hard bands, then one-pixel contour lines when close enough to see them
-        col = mix(col, vec3(0.73, 0.98, 0.92), dd < 2.3 ? 0.55 : dd < 4.6 ? 0.3 : 0.0);
-        if (fd < 0.9) for (int k = 1; k < 3; k++) {
-          float c = k == 1 ? 7.5 : 13.0;
-          if (abs(dd - c) < 0.5 * fd + 0.05) col *= 0.84;
-        }
+        // shallows in two hard bands, then one stepped contour line
+        col = mix(col, vec3(0.73, 0.98, 0.92), dd < 2.6 ? 0.55 : dd < 5.2 ? 0.28 : 0.0);
+        if (abs(dd - 9.0) < 1.35) col *= 0.86;
       } else {
         col = mix(col, vec3(0.73, 0.98, 0.92), 0.52 * (1.0 - smoothstep(0.0, 4.6, dd)));
         for (int k = 0; k < 3; k++) {
@@ -165,23 +174,23 @@ const frag = /* glsl */ `
       bool myEdge = mine > 0.5 && (owned2 < 0.5 || st2.a > 0.9 || k2 == 0.0);
       vec3 ink = vec3(0.13, 0.16, 0.2);
       if (myEdge) {
-        float c = edgeLine(epx, 2.0, 3.0, 1.5);
-        float glow = edgeLine(epx, 3.0, 9.0, 3.5) * (1.0 - c);
+        float c = edgeLine(epx, bpx, 2.0, 3.0, 1.05);
+        float glow = edgeLine(epx, bpx, 3.0, 9.0, 2.2) * (1.0 - c);
         float breathe = 0.55 + 0.25 * sin(uTime * 2.2);
         col = mix(col, vec3(1.0, 0.98, 0.9), breathe * glow);
         col = mix(col, st.rgb * 0.42, 0.95 * c);
       } else if (nationEdge) {
         vec3 nc = (owned > 0.5 ? st.rgb : st2.rgb) * 0.5;
-        float c = edgeLine(epx, 1.1, 2.1, 1.0);
+        float c = edgeLine(epx, bpx, 1.1, 2.1, 0.8);
         col = mix(col, nc, 0.9 * c);
       } else if (coast) {
-        float c = edgeLine(epx, 0.35, 1.25, 0.6);
+        float c = edgeLine(epx, bpx, 0.35, 1.25, 0.6);
         col = mix(col, ink, 0.7 * c);
       } else if (k1 > 0.5 && k2 > 0.5) {
-        float c = edgeLine(epx, 0.0, 0.9, 0.5);
+        float c = edgeLine(epx, bpx, 0.0, 0.9, 0.55);
         col = mix(col, ink, (0.24 + 0.18 * uDetail) * c);
       } else if (k1 == 0.0 && k2 == 0.0) {
-        float c = edgeLine(epx, 0.0, 0.9, 0.5);
+        float c = edgeLine(epx, bpx, 0.0, 0.9, 0.55);
         col = mix(col, vec3(0.2, 0.3, 0.38), (0.12 + 0.17 * uDetail) * c);
       }
     }
@@ -199,13 +208,13 @@ const frag = /* glsl */ `
       float facing = max(dot(normalize(vNormalW), normalize(cameraPosition)), 0.0);
       float rim = pow(1.0 - facing, 3.0) * 0.66;
       float warm = smoothstep(0.2, 1.0, d);
-      if (uPixel > 0.5) { float b = bayer(gl_FragCoord.xy); l = floor(l * 3.0 + b) / 3.0; rim = floor(rim * 4.0 + b) / 4.0; warm = step(b, warm); }
+      if (uPixel > 0.5) { l = floor(l * 3.0 + 0.5) / 3.0; rim = floor(rim * 5.0) / 5.0; warm = step(0.6, warm); }
       col *= mix(0.74, 1.025, l);
       col = mix(col, vec3(0.58, 0.77, 1.0), rim);
       col += vec3(0.04, 0.03, 0.0) * warm;
     }
-    // pixel look: a limited palette; gradients become flat bands
-    if (uPixel > 0.5) col = floor(col * 16.0 + 0.5) / 16.0;
+    // pixel look: a limited palette of 18 steps per channel
+    if (uPixel > 0.5) col = floor(col * 18.0 + 0.5) / 18.0;
     fragColor = vec4(col, 1.0);
   }`;
 
@@ -214,7 +223,7 @@ const atmoVert = /* glsl */ `
   void main() { vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const atmoFrag = /* glsl */ `
   varying vec3 vN; varying vec3 vV; uniform vec3 uColor; uniform float uPixel;
-  void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); if (uPixel > 0.5) { vec2 q = mod(floor(gl_FragCoord.xy), 2.0); f = floor(f * 4.0 + (q.x * 2.0 + q.y + 0.5) / 4.0) / 4.0; } gl_FragColor = vec4(uColor, f * 0.55); }`;
+  void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); if (uPixel > 0.5) f = floor(f * 4.0 + 0.5) / 4.0; gl_FragColor = vec4(uColor, f * 0.55); }`;
 
 export class GlobeView {
   renderer: THREE.WebGLRenderer;
@@ -262,27 +271,8 @@ export class GlobeView {
     if (on === this.pixel) return;
     this.pixel = on;
     this.mat.uniforms.uPixel.value = on ? 1 : 0;
-    if (on) this.loadPixelFont();
-    this.spriteCache.forEach((m) => { m.alphaTest = on ? 0.5 : 0; m.needsUpdate = true; });
     this.resize();
   }
-  // Pixel look: the scene is drawn into a small target, then copied to the canvas so each of its
-  // pixels covers exactly `pixelSize` device pixels. No smoothing, no uneven pixels.
-  private loadPixelFont() {
-    document.fonts?.load('700 9px Monocraft').then(() => document.fonts.load('400 9px Monocraft')).then(() => { this.labelDirty = true; }).catch(() => {});
-  }
-  private pixelTarget: THREE.WebGLRenderTarget | null = null;
-  private pixelSize = PIXEL;
-  private blitScene = new THREE.Scene();
-  private blitCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private blitMat = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3,
-    uniforms: { uTex: { value: null }, uPx: { value: PIXEL } },
-    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `precision highp float; uniform sampler2D uTex; uniform float uPx; out highp vec4 fragColor;
-      void main() { fragColor = texelFetch(uTex, ivec2(floor(gl_FragCoord.xy / uPx)), 0); }`,
-    blending: THREE.NoBlending, depthTest: false, depthWrite: false,
-  });
   private locate: (x: number, y: number, z: number) => number;
 
   onHover: (region: number | null, x: number, y: number) => void = () => {};
@@ -371,7 +361,6 @@ export class GlobeView {
     this.ro.observe(el);
     this.visibility.observe(el);
     this.resize();
-    if (this.pixel) this.loadPixelFont();
     this.loop();
   }
 
@@ -555,7 +544,7 @@ export class GlobeView {
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 4;
-    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: this.pixel ? 0.5 : 0 });
+    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
     this.spriteCache.set(k, m);
     return m;
   }
@@ -674,33 +663,16 @@ export class GlobeView {
   private resize() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
-    const ratio = Math.min(2, window.devicePixelRatio);
-    this.renderer.setPixelRatio(ratio);
+    // pixel look: one rendered pixel covers PIXEL x PIXEL screen pixels
+    this.renderer.setPixelRatio(this.pixel ? 1 / PIXEL : Math.min(2, window.devicePixelRatio));
+    this.renderer.domElement.classList.toggle('pixel', this.pixel);
     this.labels.classList.toggle('pixel', this.pixel);
     this.renderer.setSize(w, h, false);
-    if (this.pixel) {
-      // one map pixel = PIXEL CSS pixels, rounded to whole device pixels
-      this.pixelSize = Math.max(2, Math.round(PIXEL * ratio));
-      const tw = Math.ceil(this.renderer.domElement.width / this.pixelSize), th = Math.ceil(this.renderer.domElement.height / this.pixelSize);
-      if (!this.pixelTarget) {
-        this.pixelTarget = new THREE.WebGLRenderTarget(tw, th, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true });
-        this.blitScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blitMat));
-      } else this.pixelTarget.setSize(tw, th);
-      this.blitMat.uniforms.uTex.value = this.pixelTarget.texture;
-      this.blitMat.uniforms.uPx.value = this.pixelSize;
-    } else if (this.pixelTarget) { this.pixelTarget.dispose(); this.pixelTarget = null; }
     this.renderer.domElement.style.width = w + 'px';
     this.renderer.domElement.style.height = h + 'px';
-    if (this.pixel) {
-      // label pixels are whole device pixels too, about 1.5 CSS pixels each, so the 9-pixel
-      // pixel font lands exactly on the grid
-      const u = Math.max(1, Math.round(1.5 * ratio));
-      this.labels.width = Math.ceil((w * ratio) / u); this.labels.height = Math.ceil((h * ratio) / u);
-      this.labels.style.width = (this.labels.width * u) / ratio + 'px'; this.labels.style.height = (this.labels.height * u) / ratio + 'px';
-    } else {
-      this.labels.width = w * ratio; this.labels.height = h * ratio;
-      this.labels.style.width = w + 'px'; this.labels.style.height = h + 'px';
-    }
+    const dpr = this.pixel ? 1 : Math.min(2, window.devicePixelRatio);
+    this.labels.width = w * dpr; this.labels.height = h * dpr;
+    this.labels.style.width = w + 'px'; this.labels.style.height = h + 'px';
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.labelDirty = true;
@@ -747,12 +719,7 @@ export class GlobeView {
     this.unitGroup.children.forEach((c) => { const un = (c.userData.unit as Unit).nation; const k = un === 0 ? 0.72 : un === this.mine ? 1.12 : 1; c.scale.set(tok * k, tok * k, 1); });
     this.markerGroup.children.forEach((c) => c.scale.setScalar(s));
     this.controls.rotateSpeed = this.flat ? 0.5 : Math.max(0.08, Math.min(0.6, (dist - 1) * 0.35));
-    if (this.pixel && this.pixelTarget) {
-      this.renderer.setRenderTarget(this.pixelTarget);
-      this.renderer.render(this.scene, this.camera);
-      this.renderer.setRenderTarget(null);
-      this.renderer.render(this.blitScene, this.blitCam);
-    } else this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
     if (!this.camera.position.equals(this.lastCam) || this.labelDirty) {
       this.lastCam.copy(this.camera.position);
       this.labelDirty = false;
@@ -760,17 +727,7 @@ export class GlobeView {
     }
   };
   private drawLabels(dist: number) {
-    this.drawLabelText(dist);
-    if (!this.pixel || !this.showLabels) return;
-    // pixel look: no anti-aliased edges, every label pixel is either fully on or off
-    const ctx = this.labels.getContext('2d', { willReadFrequently: true })!;
-    const img = ctx.getImageData(0, 0, this.labels.width, this.labels.height);
-    const d = img.data;
-    for (let i = 3; i < d.length; i += 4) if (d[i]) d[i] = d[i] > 110 ? 255 : 0;
-    ctx.putImageData(img, 0, 0);
-  }
-  private drawLabelText(dist: number) {
-    const ctx = this.labels.getContext('2d', { willReadFrequently: true })!;
+    const ctx = this.labels.getContext('2d')!;
     const dpr = this.labels.width / Math.max(1, this.labels.clientWidth);
     ctx.resetTransform();
     ctx.clearRect(0, 0, this.labels.width, this.labels.height);
@@ -782,20 +739,15 @@ export class GlobeView {
       for (const b of boxes) if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]) return false;
       boxes.push([x, y, w, h]); return true;
     };
-    ctx.textAlign = 'center'; ctx.textBaseline = this.pixel ? 'alphabetic' : 'middle';
-    const drop = this.pixel ? 4 / dpr : 0; // alphabetic baseline sits 4 label pixels below the centre
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.miterLimit = 2;
     // White halo under dark type keeps every name readable on land, sea and nation colours alike.
-    const SANS = this.pixel ? 'Monocraft, monospace' : '"Manrope Variable", "Segoe UI", system-ui, sans-serif';
-    // pixel font: one size, on the label grid (9 label pixels = 13.5 CSS pixels), at whole-pixel positions
-    const px = (font: string) => (this.pixel ? font.replace(/\b\d+(\.\d+)?px/, `${9 / dpr}px`).replace(/^[0-9]+/, (wt) => (+wt >= 650 ? '700' : '400')) : font);
-    const snap = (v: number) => (this.pixel ? Math.round(v * dpr) / dpr : v);
+    const SANS = this.pixel ? '"Pixelify Sans", monospace' : '"Manrope Variable", "Segoe UI", system-ui, sans-serif';
     ctx.lineJoin = this.pixel ? 'miter' : 'round';
     const SERIF = SANS;
     const draw = (text: string, x: number, y: number, font: string, color: string, spacing: number, halo = 'rgba(255,255,255,0.92)') => {
-      ctx.font = px(font);
-      (ctx as any).letterSpacing = this.pixel ? '0px' : spacing + 'px';
-      x = snap(x); y = snap(y) + drop;
+      ctx.font = font;
+      (ctx as any).letterSpacing = spacing + 'px';
       const m = ctx.measureText(text);
       const w = m.width + 10, h = 16;
       if (!fits(x - w / 2, y - h / 2, w, h)) return;
@@ -811,15 +763,14 @@ export class GlobeView {
         const nat = this.nations.find((n) => n.id === id);
         if (!nat?.name) continue;
         if (id === this.mine) {
-          ctx.font = px(`700 13px ${SANS}`); (ctx as any).letterSpacing = this.pixel ? '0px' : '0.2px';
-          s.x = snap(s.x); s.y = snap(s.y);
+          ctx.font = `700 13px ${SANS}`; (ctx as any).letterSpacing = '0.2px';
           const w = ctx.measureText(nat.name).width + 22, h = 24;
           if (!fits(s.x - w / 2, s.y - 30 - h / 2, w, h)) continue;
           s.y -= 30; // sit above the capital's token, not on it
           ctx.fillStyle = '#16202b'; ctx.beginPath(); (ctx as any).roundRect(s.x - w / 2, s.y - h / 2, w, h, this.pixel ? 0 : 12); ctx.fill();
           ctx.beginPath(); ctx.moveTo(s.x - 5, s.y + h / 2 - 0.5); ctx.lineTo(s.x + 5, s.y + h / 2 - 0.5); ctx.lineTo(s.x, s.y + h / 2 + 5); ctx.fill();
           ctx.fillStyle = nat.color; ctx.beginPath(); ctx.arc(s.x - w / 2 + 11, s.y, 4, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.fillText(nat.name, snap(s.x + 5), this.pixel ? s.y + drop : s.y + 0.5);
+          ctx.fillStyle = '#fff'; ctx.fillText(nat.name, s.x + 5, s.y + 0.5);
         } else if (level === 1 || size >= 3) {
           draw(nat.name, s.x, s.y, `700 ${size >= 5 ? 13 : 12}px ${SANS}`, shade(nat.color, 0.55), 0.3);
         }

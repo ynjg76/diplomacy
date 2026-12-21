@@ -13,11 +13,12 @@
   src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-display: swap; font-weight: 500;
   src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') format('woff2'); }
-/* Pixel theme: Press Start 2P (8-pixel grid) for titles, Monocraft (9-pixel grid) for everything else.
-   Sizes in pixel.css are whole multiples of those grids so glyph edges land on device pixels. */
+/* Pixel theme: Press Start 2P for titles, Pixelify Sans for running text and map labels. */
 @font-face { font-family: 'Press Start 2P'; font-style: normal; font-display: swap; font-weight: 400;
   src: url('@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Monocraft'; font-style: normal; font-display: swap; font-weight: 400;
-  src: url('@fontsource/monocraft/files/monocraft-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Monocraft'; font-style: normal; font-display: swap; font-weight: 700;
-  src: url('@fontsource/monocraft/files/monocraft-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-display: swap; font-weight: 400;
+  src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-display: swap; font-weight: 600;
+  src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-display: swap; font-weight: 700;
+  src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2') format('woff2'); }
