@@ -8,6 +8,7 @@ import { GlobeHost } from '../components/GlobeHost';
 import { Flag } from '../components/Art';
 import { Piece } from '../components/Piece';
 import type { GlobeView } from '../globe/GlobeView';
+import { DayCycle, EraShowcase, WorldBuilder } from '../components/Showcase';
 
 const lessons = [
   ['Attack','A tie keeps the city safe','Your legion attacks a free city. Both sides have one point of strength. The garrison stays and your legion returns home.','1 against 1 · Blocked'],
@@ -113,7 +114,10 @@ export function Landing() {
         <a href="#/chronicle">Read the chronicle <ArrowRight size={16}/></a>
       </section>
     </div>
+    <EraShowcase/>
+    <DayCycle/>
     <Training/>
+    <WorldBuilder canCreate={!api.demo}/>
     <div className={docked ? 'playDock visible' : 'playDock'} aria-hidden={!docked}>
       <button tabIndex={docked ? 0 : -1} aria-label="Back to top" onClick={()=>{
         play.current?.focus({preventScroll:true});

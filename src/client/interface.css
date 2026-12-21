@@ -365,3 +365,98 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
   .mappreview {position:static}
   .setupfoot {flex-direction:column;align-items:stretch}
 }
+
+/* Landing: eras, the day cycle and the world builder */
+.eraShow,.dayCycle,.builder {border-top:1px solid var(--rule);padding:56px 0;scroll-margin-top:15px}
+.lobby .kicker {font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--sea);margin:0 0 10px}
+.eraShow h2,.dayCycle h2,.builder h2 {margin:0 0 12px;letter-spacing:-.055em;max-width:18ch}
+.showHead {display:flex;justify-content:space-between;align-items:end;gap:24px}
+.showHead p:not(.kicker),.builderMap>p:not(.kicker) {color:var(--ink-2);max-width:56ch;margin:0;line-height:1.65}
+.lobby .autoBtn {display:inline-flex;gap:8px;align-items:center;padding:8px 14px;border:1px solid var(--rule);border-radius:999px;font-weight:700;font-size:13px;color:var(--ink-2)}
+.lobby .autoBtn:hover {background:var(--paper-2)}
+.timeline {position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:40px 0 26px}
+.timeline .rail {position:absolute;left:calc(100%/16);right:calc(100%/16);top:9px;height:2px;background:var(--rule)}
+.timeline .rail span {position:absolute;inset:0 auto 0 0;width:calc(var(--at)*100%);background:var(--sea);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.lobby .timeline button {position:relative;display:grid;justify-items:center;gap:4px;padding:0 4px 4px;text-align:center;color:var(--ink-3);font-size:13px;line-height:1.25}
+.timeline .dot {width:20px;height:20px;border-radius:50%;background:white;border:2px solid var(--rule-2);margin-bottom:8px;transition:border-color .3s,background .3s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.timeline button.past .dot {border-color:var(--sea);background:var(--sea-wash)}
+.timeline button.on .dot {border-color:var(--sea);background:var(--sea);transform:scale(1.25);box-shadow:0 0 0 6px #244cca22}
+.timeline button b {font-weight:750;color:var(--ink-2)}
+.timeline button.on b {color:var(--ink)}
+.timeline button small {font:500 11px 'IBM Plex Mono',monospace;color:var(--ink-3)}
+.timeline button:hover b {color:var(--sea)}
+.eraCard {position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:44px;padding:34px;border-radius:22px;background:linear-gradient(135deg,#f6f8ff,#eef3ff 55%,#f7f4ec);border:1px solid var(--rule)}
+.eraTimer {position:absolute;left:0;top:0;height:3px;background:var(--sea);animation:eraTimer 7s linear forwards}
+@keyframes eraTimer {from{width:0}to{width:100%}}
+.eraIntro h3 {font-size:clamp(30px,3.4vw,44px);margin:6px 0 6px;letter-spacing:-.06em}
+.eraIntro .summary {font-size:18px;font-weight:700;color:var(--ink);margin:0 0 14px}
+.eraIntro p {color:var(--ink-2);line-height:1.65;margin:0 0 14px}
+.eraRules {list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
+.eraRules li {padding:12px 14px;background:white;border-radius:12px;font-size:14px;color:var(--ink-2);border:1px solid var(--rule)}
+.eraRules b {display:block;color:var(--ink);margin-bottom:2px}
+.eraUnits {list-style:none;margin:0;padding:0;display:grid;gap:10px;align-content:start}
+.eraUnits li {display:flex;gap:14px;align-items:center;padding:12px 14px;background:white;border-radius:14px;box-shadow:0 1px 2px #1427530d,0 6px 18px #1427530a}
+.eraUnits .badge {display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:12px;background:var(--sea-wash);color:var(--sea)}
+.eraUnits b {display:block;font-size:15px}
+.eraUnits small {display:block;color:var(--ink-3);font-size:13px;line-height:1.4}
+.dayCycle ol {list-style:none;padding:0;margin:34px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;position:relative}
+.dayCycle li {position:relative;padding:22px;border-radius:18px;border:1px solid var(--rule);background:white;transition:border-color .35s,box-shadow .35s,transform .35s;cursor:default}
+.dayCycle li.on {border-color:var(--sea);box-shadow:0 14px 30px #1d3a8a1c;transform:translateY(-4px)}
+.dayCycle .num {position:absolute;top:18px;right:20px;font:600 12px 'IBM Plex Mono',monospace;color:var(--ink-3)}
+.dayCycle .ico {display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--paper-2);color:var(--ink-2);transition:background .35s,color .35s}
+.dayCycle li.on .ico {background:var(--sea);color:white}
+.dayCycle h3 {font-size:17px;margin:16px 0 6px}
+.dayCycle p {margin:0;font-size:14px;line-height:1.6;color:var(--ink-2)}
+.dayCycle li:not(:last-child):after {content:"";position:absolute;top:42px;right:-11px;width:8px;height:8px;border-top:2px solid var(--rule-2);border-right:2px solid var(--rule-2);transform:rotate(45deg);z-index:1}
+.builder {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:start}
+.shapeCycler {margin:28px 0 0}
+.shapeCycler canvas {display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--rule);background:#d5e1fa;animation:mapIn .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes mapIn {from{opacity:0;transform:scale(.985);filter:blur(4px)}}
+.shapeCycler figcaption {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.lobby .shapeCycler button {padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--ink-3);border:1px solid var(--rule)}
+.lobby .shapeCycler button.on {background:var(--ink);border-color:var(--ink);color:white}
+.builderSide {display:grid;gap:30px}
+.builderSide h3 {font-size:17px;margin:0 0 12px}
+.sizeRow {display:grid;grid-template-columns:150px minmax(0,1fr) 52px;gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.sizeRow b {display:block;font-size:14px}
+.sizeRow small {display:block;color:var(--ink-3);font-size:12px}
+.sizeRow .bar {height:8px;border-radius:99px;background:var(--paper-3);overflow:hidden}
+.sizeRow .bar span {display:block;height:100%;width:calc(var(--w)*100%);border-radius:inherit;background:linear-gradient(90deg,var(--sea),#5a7ee8);transform-origin:left;transform:scaleX(0);transition:transform 1s cubic-bezier(.2,.8,.2,1) calc(var(--k)*120ms + .2s)}
+.builder[data-seen] .sizeRow .bar span {transform:scaleX(1)}
+.sizeRow .n {font:600 13px 'IBM Plex Mono',monospace;text-align:right;color:var(--ink-2)}
+.level {display:flex;gap:14px;align-items:start;padding:10px 0}
+.level b {display:block;font-size:14px}
+.level small {display:block;color:var(--ink-3);font-size:13px;line-height:1.45}
+.pips {display:flex;gap:3px;padding-top:4px}
+.pips i {width:8px;height:16px;border-radius:3px;background:var(--paper-3)}
+.pips i.full {background:var(--sea)}
+.extras {display:flex;flex-wrap:wrap;gap:8px}
+.extras span {display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:var(--paper-2);font-size:13px;font-weight:650;color:var(--ink-2)}
+.lobby .builderCta {justify-self:start}
+@media (prefers-reduced-motion:no-preference) {
+  .eraCard .eraIntro>* {animation:eraText .55s cubic-bezier(.17,.84,.3,1) backwards}
+  .eraCard .eraIntro>:nth-child(2) {animation-delay:50ms}
+  .eraCard .eraIntro>:nth-child(3) {animation-delay:100ms}
+  .eraCard .eraIntro>:nth-child(n+4) {animation-delay:150ms}
+  .eraUnits li {animation:unitIn .5s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--k)*70ms + 120ms)}
+  .eraUnits li:hover .badge {transform:rotate(-8deg) scale(1.08)}
+  .eraUnits .badge {transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+  .builder:not([data-seen]) .level,.builder:not([data-seen]) .extras span {opacity:0}
+  .builder[data-seen] .level {animation:eraText .5s backwards;animation-delay:calc(var(--k)*110ms + .4s)}
+  .builder[data-seen] .extras span {animation:eraText .5s .8s backwards}
+}
+@keyframes eraText {from{opacity:0;transform:translateY(14px)}}
+@keyframes unitIn {from{opacity:0;transform:translateX(26px) scale(.96)}}
+@media(max-width:900px){
+  .eraCard,.builder {grid-template-columns:1fr;gap:28px}
+  .eraCard {padding:22px}
+  .timeline {grid-template-columns:repeat(8,minmax(92px,1fr));overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+  .timeline .rail {left:46px;right:46px}
+  .dayCycle ol {grid-template-columns:1fr 1fr}
+  .dayCycle li:after {display:none}
+  .showHead {flex-direction:column;align-items:start}
+}
+@media(max-width:540px){
+  .dayCycle ol {grid-template-columns:1fr}
+  .sizeRow {grid-template-columns:110px minmax(0,1fr) 44px}
+}
