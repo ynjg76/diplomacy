@@ -84,7 +84,7 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
           );
         })}
       </ul>
-      {units.length > 0 && done < units.length && <button className="btn small ghost holdrest" onClick={onHoldAll}>Hold the other {units.length - done}</button>}
+      {units.length > 0 && done < units.length && <button className="btn small ghost holdrest" onClick={onHoldAll}>{done === 0 ? 'Hold all units' : 'Hold the other ' + (units.length - done)}</button>}
       {sel && (
         <div className="retreat">
           <label htmlFor="retreat">If {name(sel.region)} is driven out</label>

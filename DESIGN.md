@@ -1,6 +1,6 @@
 # Dominion interface
 
-The map carries the colour and detail of a printed atlas. White margins, dark ink and fine rules keep the surrounding controls legible against forests, coasts and national borders.
+The map carries the colour and detail of a printed atlas. Warm paper margins, dark ink and fine rules keep the surrounding controls legible against forests, coasts and national borders.
 
 ## Hierarchy
 
@@ -11,9 +11,9 @@ The map carries the colour and detail of a printed atlas. White margins, dark in
 
 ## Visual language
 
-Use Manrope for page titles and controls and IBM Plex Mono for clocks and shortcuts. Use cobalt for primary actions, pale blue for selections and warm orange for forecast notices and focus outlines. Pair colour with text. Keep corners small and reserve shadows for elements floating over the map.
+Use Fraunces for the masthead and section titles, Manrope for controls and body text, and IBM Plex Mono for clocks, bearings and shortcuts. Use double rules for section breaks and fine single rules between orders. Reserve the compass rose for site navigation and the calibrated ring for the lobby globe. Use cobalt for primary actions, pale blue for selections and warm orange for forecast notices and focus outlines. Pair colour with text. Keep corners small and reserve shadows for elements floating over the map.
 
-Use text labels for navigation and flat symbols for units and orders. Keep backgrounds plain. Use Lucide for utility actions and the Radix tabs component for the lesson selector. The globe displays actual game data. Pause rendering offscreen and respect reduced motion.
+Use text labels for navigation and flat symbols for units and orders. Keep backgrounds plain. Use Lucide for utility actions and the Radix tabs component for the lesson selector. The globe displays actual game data. The lobby can project the same terrain raster onto a canvas when WebGL is unavailable. Pause rendering offscreen and respect reduced motion.
 
 ## Review
 

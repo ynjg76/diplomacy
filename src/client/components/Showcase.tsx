@@ -43,7 +43,6 @@ export function EraShowcase() {
     <section ref={ref} data-reveal="" className="eraShow" data-seen={seen || undefined} aria-labelledby="eras-title">
       <div className="showHead">
         <div>
-          <p className="kicker">Eight eras of war</p>
           <h2 id="eras-title">From bronze spears to jet fighters</h2>
           <p>Every private world picks an era. Each one brings its own units, weapons and battlefield rules, all resolved by the same simultaneous orders.</p>
         </div>
@@ -100,8 +99,7 @@ export function DayCycle() {
   }, [seen]);
   return (
     <section ref={ref} data-reveal="" className="dayCycle" aria-labelledby="day-title">
-      <p className="kicker">One day in Dominion</p>
-      <h2 id="day-title">Plan in secret. Strike together.</h2>
+      <h2 id="day-title">How a turn unfolds</h2>
       <ol style={{ ['--step' as any]: step }}>
         {DAY.map(([t, body, icon], k) => (
           <li key={t} className={k === step ? 'on' : ''} onMouseEnter={() => setStep(k)}>
@@ -151,7 +149,6 @@ export function WorldBuilder({ canCreate }: { canCreate: boolean }) {
   return (
     <section ref={ref} data-reveal="" className="builder" data-seen={seen || undefined} aria-labelledby="build-title">
       <div className="builderMap">
-        <p className="kicker">Your world, your rules</p>
         <h2 id="build-title">Generate a new planet for every war</h2>
         <p>Roll a random map from a seed, or play on Terra. Shape the land, raise or lower the seas and pick how big the war is.</p>
         <ShapeCycler active={seen} />

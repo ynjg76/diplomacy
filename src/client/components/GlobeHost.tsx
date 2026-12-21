@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { GlobeView } from '../globe/GlobeView.ts';
 import { RASTER_W, RASTER_H } from '../../shared/mapgen.ts';
 import { useApp } from '../state.tsx';
 
-export function GlobeHost({ onReady, autoRotate, interactive = true }: { onReady: (g: GlobeView) => void; autoRotate?: boolean; interactive?: boolean }) {
+export function GlobeHost({ onReady, autoRotate, interactive = true, fallback }: { fallback?: ReactNode; onReady: (g: GlobeView) => void; autoRotate?: boolean; interactive?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { map, raster } = useApp();
   const [failed, setFailed] = useState(false);
@@ -22,6 +22,7 @@ export function GlobeHost({ onReady, autoRotate, interactive = true }: { onReady
     return () => g.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
+  if (failed && fallback) return <>{fallback}</>;
   if (failed) return (
     <div className="globe-host globe-fallback" role="note">
       <p>The map needs WebGL, which this browser has turned off or does not support. Try another browser, or turn on hardware acceleration in your browser settings.</p>

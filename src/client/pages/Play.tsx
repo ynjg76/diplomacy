@@ -284,6 +284,10 @@ export function Play() {
     + (world?.settings.autoResolve === false ? '.' : ' or when all active players seal.');
   const toggleReady = async () => {
     if (!my?.nation) return;
+    if (!my.ready && missing && !window.confirm(
+      (missing === 1 ? 'One unit has no order and will hold.' : missing + ' units have no orders and will hold.')
+      + ' ' + timing + '\n\nSeal these orders?'
+    )) return;
     if (!my.ready) { clearTimeout(saveTimer.current); sound("seal"); }
     try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. ' + timing); } catch (e: any) { toast(e.message); }
   };
@@ -338,7 +342,7 @@ export function Play() {
         <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-expanded={manual}>
           <Icon name="book" size={16} /><span className="hide-sm">Game Manual</span>
         </button>
-        <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} onClick={toggleReady} title={my.ready ? "Unseal orders (Space)" : "Seal orders (Space). Unassigned units hold."}>
+        <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} data-incomplete={!!missing && !my.ready} onClick={toggleReady} title={my.ready ? "Unseal orders (Space)" : "Seal orders (Space). Unassigned units hold."}>
           <span className="seal">{my.ready && <Icon name="seal" size={14} />}</span>{my.ready ? 'Orders sealed' : missing ? `Seal · ${missing} hold` : 'Seal my orders'}
         </button>
         <button className="btn small ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: '50%' }} onClick={() => setMenu(!menu)} aria-label="Settings"><Icon name="gear" /></button>

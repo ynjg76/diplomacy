@@ -151,7 +151,7 @@ export const CHAPTERS: Chapter[] = [
         <li><b>Give each unit an order.</b> Select a unit on the map or in Orders. Pick a highlighted destination or choose one from the list.</li>
         <li><b>Go for a free city.</b> Free cities have one guard. Move one unit in and have a second unit support that move: two beats one.</li>
         <li><b>Talk to your neighbours.</b> Open Diplomacy or tap Chat on a phone. Send a direct message, speak publicly or coordinate in a coalition. Promises are not enforced, so choose who to trust.</li>
-        <li><b>Seal your orders.</b> Use Seal at the top. Orders stay editable until resolution. Select Orders sealed to unseal. If automatic resolution is on, the last active player to seal ends the day immediately, even in a solo game.</li>
+        <li><b>Seal your orders.</b> Use Seal at the top. If any units lack orders, confirm that they should hold or cancel to keep planning. Orders stay editable until resolution. Select Orders sealed to unseal. If automatic resolution is on, the last active player to seal ends the day immediately, even in a solo game.</li>
       </ol>
       {inGame && onTour && <button className="btn small" onClick={onTour}><Icon name="info" size={14} />Show me on the map</button>}
     </>),
@@ -178,7 +178,7 @@ export const CHAPTERS: Chapter[] = [
         <dt>Target list</dt><dd>Use Choose unit or Choose destination instead of aiming at small regions. For Support, select the other unit, then its destination. Select its current region again to support a hold if in range.</dd>
         <dt>Convoy</dt><dd>In Standard or Advanced, select a ship at sea, then Convoy, a highlighted coastal unit and the landing coast. Your own passenger gets a matching move automatically. Every ship along the route needs a matching order.</dd>
         <dt>After an order</dt><dd>Clicking a destination advances to an unordered unit. Dragging sets a move without advancing. Orders save automatically.</dd>
-        <dt>Orders panel</dt><dd>Clear individual orders or use Hold the other units. Previews assume other nations hold. Check History for the actual result and replay.</dd>
+        <dt>Orders panel</dt><dd>Clear individual orders, hold all units or order the remaining units to hold. Previews assume other nations hold. Check History for the actual result and replay.</dd>
       </dl>
       <h4>Planning and reports</h4>
       <p>In Region, search for a nation or region to fly there. Add a private pin to a selected region. A, D, R, E and ! mark attack, defence, a support request, expansion and danger. These reminders never send orders or messages.</p>

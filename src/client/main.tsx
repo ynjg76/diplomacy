@@ -4,6 +4,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './interface.css';
+import './atlas.css';
 import { makeApi, primeRaster, rasterFor, type Api } from './api.ts';
 import { generateMap, type GameMap } from '../shared/mapgen.ts';
 import { mapOptions, type WorldSetup } from '../shared/setup.ts';

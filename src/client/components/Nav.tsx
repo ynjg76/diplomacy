@@ -1,3 +1,4 @@
+import { CompassRose } from './Bearings';
 import { useState } from 'react';
 import { Menu, X, LogOut } from 'lucide-react';
 import { useApp, go, useRoute } from '../state';
@@ -8,7 +9,7 @@ export function TopNav() {
   const [open, setOpen] = useState(false);
   const links = [['/', 'Lobby'], ...(!api.demo ? [['/worlds','Worlds']] : []), ...(route === '/' ? [] : [['/chronicle','Chronicle']]), ['/manual','How to play']];
   return <header className="mast" onKeyDown={e=>{if(e.key==='Escape') setOpen(false)}}>
-    <a className="wordmark" href="#/">Dominion</a>
+    <a className="wordmark" href="#/"><CompassRose/>Dominion</a>
     <nav id="site-links" className={open?'expanded':''}>
       {links.map(([path,label])=><a key={path} href={'#'+path} aria-current={route===path?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}
     </nav>
