@@ -17,7 +17,13 @@ Use text labels for navigation and flat symbols for units and orders. Keep backg
 
 ## Pixel theme
 
-A Pixel/Atlas switch in the top bar turns on a blocky, Minecraft-style look (saved per browser, or `?theme=pixel` in the address). The globe renders at a third of screen resolution on a grid of square map blocks with hard borders, stepped lighting and a limited palette. The interface uses Press Start 2P for titles, Pixelify Sans for text, square corners, thick dark outlines, bevelled green buttons and a grass-and-dirt strip under the header. Rules live in src/client/pixel.css and the `uPixel` branch of the globe shader. Atlas stays the default.
+A Pixel/Atlas switch in the top bar turns on a pixel-art look (saved per browser, or `?theme=pixel` in the address). Atlas stays the default.
+
+- The globe draws into a small render target and is copied to the canvas so each map pixel covers exactly 3 CSS pixels, rounded to whole device pixels. Borders are hard one-to-two-pixel lines, light falls in dithered steps and colours use a limited palette. Labels draw on their own coarse grid with no anti-aliasing.
+- Text uses fonts built on a pixel grid, at whole multiples of it: Press Start 2P (8px grid) at 16, 24, 32, 40 or 56px for titles, Monocraft (9px grid) at 13.5px for everything else, 18px for lead text and clocks.
+- Frames are 3px outlines drawn with box-shadows that leave the corner pixels out, with bevelled green buttons that press in. No rounded corners, gradients, blur or eased motion.
+
+Rules live in src/client/pixel.css and the `uPixel` branch of the globe shader.
 
 ## Review
 
