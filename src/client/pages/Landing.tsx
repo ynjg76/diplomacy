@@ -1,60 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { reducedMotion } from "../components/Motion";
-import { ArrowUp, Pause, Play, RotateCcw } from 'lucide-react';
-import * as Tabs from '@radix-ui/react-tabs';
+import { ArrowUp, Pause, Play } from 'lucide-react';
 import { useApp, useNow, fmtCountdown } from '../state';
 import { TopNav } from '../components/Nav';
 import { AtlasPreview } from '../components/AtlasPreview';
 import { GlobeHost } from '../components/GlobeHost';
 import { Flag } from '../components/Art';
-import { Keep, Token } from '../components/Piece';
-import { Border } from '../components/Border';
+import { Training } from '../components/Lessons';
 import { setupOf } from '../../shared/setup';
 import type { GlobeView } from '../globe/GlobeView';
 import { DayCycle, EraShowcase, WorldBuilder } from '../components/Showcase';
 
 const lobbyDistance = 4.15;
-const lessons = [
-  ['Attack','A tie keeps the city safe','Your legion attacks a free city. Both sides have one point of strength. The garrison stays and your legion stays where it started.','1 against 1: blocked'],
-  ['Support','One ally tips the balance','A neighbouring legion supports the same attack. If that support holds, the combined force beats the garrison and takes the city.','2 against 1: captured'],
-  ['Cut support','A diversion saves the city','A rival attacks the supporting legion from another region. That cuts its support, even if the rival fails to move in.','1 against 1: blocked'],
-  ['Convoy','A fleet opens a new route','Your legion orders a move across the sea. The fleet orders a matching convoy. If the fleet stays in place, the legion reaches the empty coast.','Route intact: landed'],
-];
-
-function Training() {
-  const board = useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    const observer = new IntersectionObserver(([entry])=>{
-      if(entry.isIntersecting){setRun(r=>r+1); observer.disconnect()}
-    },{threshold:.35});
-    if(board.current) observer.observe(board.current);
-    return ()=>observer.disconnect();
-  },[]);
-  const [run, setRun] = useState(0);
-  return <Tabs.Root ref={board} className="band training" defaultValue="0">
-    <Border seed={31}/>
-    <div className="lessonTitle"><h2>Learn the four orders</h2><a href="#/manual">Read the full rules</a></div>
-    <Tabs.List aria-label="Order scenarios">{lessons.map(([name],i)=>
-      <Tabs.Trigger key={name} value={String(i)}>{name}</Tabs.Trigger>)}</Tabs.List>
-    {lessons.map(([name,title,body,result],i)=><Tabs.Content key={name} value={String(i)}>
-      <div className={'practice scenario'+i} key={run} aria-hidden>
-        <svg viewBox="0 0 600 340" preserveAspectRatio="none" className="ground">
-          <path fill="#e3ebda" d="M0 0H214L238 96 196 168 232 250 206 340H0z"/>
-          <path fill={i===3?'#c3dfe8':'#efe6cf'} d="M214 0H398L372 88 408 172 378 262 402 340H206L232 250 196 168 238 96z"/>
-          <path fill="#dadfc9" d="M398 0H600V340H402L378 262 408 172 372 88z"/>
-          {i!==3&&<path fill="#cadbc8" d="M214 0H398L372 88 238 96z"/>}
-        </svg>
-        <div className="tile origin"><Token id="legion" domain="land" color="#24549c" size={64}/></div>
-        <div className="tile middle">{i===3&&<Token id="fleet" domain="sea" color="#24549c" size={64}/>}</div>
-        <div className="tile fort"><small>{i===3?"Empty coast":"Free city"}</small>{i!==3&&<Keep size={58}/>}</div>
-        {(i===1||i===2)&&<div className="tile ally"><small>Ally</small><Token id="legion" domain="land" color="#5d84bb" size={56}/></div>}
-        {i===2&&<div className="tile rival"><small>Rival</small><Token id="legion" domain="land" color="#b23f2c" size={56}/></div>}
-      </div>
-      <section><h3>{title}</h3><p>{body}</p><div className="result"><strong key={run}>{result}</strong>
-      <button onClick={()=>setRun(r=>r+1)}><RotateCcw size={16}/>Replay</button></div></section>
-    </Tabs.Content>)}
-  </Tabs.Root>;
-}
 
 export function Landing() {
   const {world,map,api,me} = useApp();

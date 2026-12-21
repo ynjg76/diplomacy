@@ -174,22 +174,21 @@ input:focus, select:focus, textarea:focus {border-color:var(--line);box-shadow:0
 .lobby .training [role=tab]:hover {background:var(--paper-2)}
 .lobby .training [data-state=active][role=tab] {background:var(--pick);color:#16202b}
 .training h3 {font-size:1.9rem}
-.training p {font-size:1.14rem;line-height:1.5}
-.practice {height:340px;border:1px solid var(--line);border-radius:var(--r-lg);background:#d0e3b7}
-.practice .ground {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.practice .ground path {stroke:#40505e;stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.practice .tile {background:none;border:0;border-radius:0;color:#16202b}
-.practice .tile small {font:650 .98rem var(--sans);color:#16202b}
-.origin .token {animation:bounceBack 1.45s .4s both}
-.scenario1 .origin .token, .scenario3 .origin .token {animation:advance 1.35s .35s both}
-.scenario1 .fort .token {animation:retreat .5s 1.15s forwards}
-.practice .ally {animation:none}
-.practice .rival {animation:none}
-.practice .rival .token {animation:divert .8s .2s both}
-.scenario2 .ally {animation:cut .6s .8s forwards}
-.result strong {font:650 1.2rem var(--serif);color:var(--ink);background:var(--pick);padding:5px 11px}
-.night .result strong {color:#16202b}
-.result button {border-radius:var(--r-sm);font:650 1rem var(--serif)}
+.training [role=tabpanel] {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(28px,4.5vw,64px)}
+.lessonMap {border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.lessonMap svg {display:block;width:100%;height:auto}
+.lessonMap text {text-anchor:middle;font:650 15px var(--sans);fill:#16202b;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke}
+.lessonMap .place {font-weight:550;font-size:14px}
+.lessonMap .strength circle {fill:#fff;stroke:#16202b;stroke-width:1.8px}
+.lessonMap .strength text {font:750 15px var(--serif);stroke:none}
+.lessonText ol {list-style:none;margin:18px 0 14px;padding:0;counter-reset:beat}
+.lessonText li {counter-increment:beat;border-top:1px solid var(--rule)}
+.lobby .lessonText li button {display:grid;grid-template-columns:26px 1fr;align-items:baseline;width:100%;padding:13px 0;text-align:left;font-size:1.12rem;line-height:1.45;color:var(--ink-3);transition:color .2s}
+.lessonText li button::before {content:counter(beat);font:650 1.05rem var(--serif)}
+.lobby .lessonText li[aria-current] button, .lobby .lessonText li button:hover {color:var(--ink)}
+.lobby .lessonText li[aria-current] button::before {color:var(--sea)}
+.lobby .lessonText .again {display:flex;gap:8px;padding:8px 0;font:650 1.02rem var(--serif)}
+.lobby .lessonText .again:hover {color:var(--sea)}
 
 .builder {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(30px,6vw,80px);align-items:start;padding-bottom:110px}
 .shapeCycler {margin:26px 0 0}
@@ -404,8 +403,6 @@ input:focus, select:focus, textarea:focus {border-color:var(--line);box-shadow:0
   .account a:not(.btn) {padding:8px}
   .mast .btn {padding:.5rem .8rem;font-size:1rem}
   .lobby .training [role=tab] {padding:10px 12px;font-size:.98rem}
-  .practice {height:260px}
-  .practice .token {max-width:52px;max-height:52px}
   .eraPanel {padding:24px 18px}
   .game .ready, .game .ready[data-incomplete=true] {font-size:.92rem;padding:5px 9px;white-space:nowrap;flex:none;margin:0;max-width:none}
   .game .topbar {gap:8px}
@@ -416,6 +413,12 @@ input:focus, select:focus, textarea:focus {border-color:var(--line);box-shadow:0
 @media(max-width:600px) {
   .dayCycle ol {grid-template-columns:1fr}
   .eraUnits {grid-template-columns:1fr}
+  .lessonMap text {font-size:21px;stroke-width:4.5px}
+  .lessonMap .place {font-size:19px;translate:0 9px}
+  .lessonMap .token {scale:1.3;transform-box:fill-box;transform-origin:center}
+  .lessonMap .who {translate:0 -8px}
+  .lessonMap .who.below {translate:0 11px}
+  .lessonMap .strength text {font-size:17px}
   .lessonTitle {flex-direction:column;align-items:start}
   .sizeRow {grid-template-columns:142px minmax(0,1fr) 52px}
   .game .commandbar.active .seg button {font-size:.96rem;padding:6px}

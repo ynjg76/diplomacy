@@ -8,44 +8,21 @@ body :is(button,a) {transition:color .18s,background-color .18s,scale .14s,box-s
 body .btn,body .btn.big,body .btn.small,body .ready {border-radius:var(--r-md);letter-spacing:-.02em;font-weight:750;min-height:38px}
 body .card {border-radius:var(--r-md);border:1px solid var(--rule);box-shadow:none}
 .piece {display:inline-grid;place-items:center;flex:none;vertical-align:middle;pointer-events:none}
-.lobby :is(a,button),.lessonTitle,.result {display:flex;align-items:center}
+.lobby :is(a,button),.lessonTitle {display:flex;align-items:center}
 .lobby a {text-decoration:none}
 .lobby button {background:none;cursor:pointer;border:0;padding:0;color:inherit;font:inherit}
 .lobby {padding-bottom:max(110px,6vw)}
 .lessonTitle a {gap:8px;font-weight:750;color:var(--sea)}
 .training {border-top:1px solid var(--rule);padding:40px 0;scroll-margin-top:15px}
-.lessonTitle,.result {justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lessonTitle {justify-content:space-between;gap:12px;flex-wrap:wrap}
 .lessonTitle h2 {margin:0}
 .training [role=tablist] {display:flex;margin:26px 0;gap:6px;flex-wrap:wrap}
 .training [role=tab] {padding:10px 16px;border-radius:var(--r-md);background:var(--paper-2);font-weight:750}
 .training [data-state=active][role=tab] {color:var(--paper);background:var(--ink)}
-.training [role=tabpanel] {display:grid;grid-template-columns:1.1fr 1fr;gap:6%;align-items:center;animation:arrive .3s}
+.training [role=tabpanel] {display:grid;grid-template-columns:1.1fr 1fr;gap:6%;align-items:center}
 .training h3 {font-size:26px;margin:0}
 .training p {color:var(--ink-2);font-size:17px;line-height:1.65}
-.result strong {color:var(--sea);animation:arrive .4s .85s backwards}
-.result button {gap:8px;font-weight:700;padding:10px}
-.practice {position:relative;height:300px;background:var(--paper-2);border-radius:var(--r-lg);isolation:isolate;overflow:hidden}
-.tile {position:absolute;top:58%;left:22%;width:18%;height:30%;display:grid;place-items:center;background:var(--paper);border:1px solid var(--rule);border-radius:20%;translate:-50% -50%}
-.origin {z-index:3;background:var(--sea-wash)}
-.middle {left:50%;box-shadow:none;background:none;border:none}
-.pathDots {font-size:22px;color:var(--sea);letter-spacing:3px}
-.fort {left:78%}
-.ally {top:20%;left:50%;animation:assist 1s .35s both}
-.rival {top:20%;animation:divert .8s both}
-.origin .piece {animation:bounceBack 1.45s .4s both}
-.scenario1 .origin .piece,.scenario3 .origin .piece {animation:advance 1.35s .35s both}
-.scenario1 .fort .piece {animation:retreat .5s 1.15s forwards}
-.scenario3 .middle {background:var(--paper-3)}
-.scenario3 .fort .piece {display:none}
-.scenario2 .ally {animation:cut .6s .5s forwards}
 @keyframes arrive {from{opacity:0;translate:0 12px}}
-@keyframes advance {35%{transform:translate(10px,-26px) rotate(7deg)}to{transform:translate(var(--distance),0)}}
-.practice {container-type:inline-size;--distance:56cqw}
-@keyframes bounceBack {50%{transform:translate(40cqw,-18px) rotate(12deg)}}
-@keyframes divert {to{transform:translateX(14cqw)}}
-@keyframes retreat {to{translate:32px -40px;opacity:0}}
-@keyframes cut {to{opacity:.35;transform:rotate(9deg)}}
-@keyframes assist {to{background:var(--sea-wash);transform:translate(8cqw,5px)}}
 
 /* Account and world management */
 .authwrap {background:var(--paper-2);place-items:start center;padding-top:clamp(26px,7vh,100px)}
@@ -163,8 +140,6 @@ body .card {border-radius:var(--r-md);border:1px solid var(--rule);box-shadow:no
 @media(max-width:740px){
   .training [role=tabpanel],.roomLayout {display:flex;flex-direction:column;align-items:stretch;gap:24px}
   .training [role=tab] {font-size:12px;padding:9px}
-  .practice {height:238px}
-  .tile .piece {max-width:48px;max-height:48px}
   .infoGrid,.page>div[style*="grid-template-columns"] {grid-template-columns:1fr!important}
   .roomLayout aside {order:-1}
   .directory .roomLayout aside form {padding:14px}
@@ -190,14 +165,10 @@ body .card {border-radius:var(--r-md);border:1px solid var(--rule);box-shadow:no
 .game .manual-drawer .model {padding:10px 0}
 .manual .ordergrid {grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
 .manual-drawer .model .piece {max-width:40px;max-height:40px}
-.tile small {position:absolute;top:calc(100% + 10px);font-size:12px;font-weight:750;white-space:nowrap}
-.ally small,.rival small {top:auto;bottom:calc(100% + 2px)}
 .game .maptools [aria-pressed=true] {background:var(--sea-wash);color:var(--rust)}
 .game .maptools {max-height:calc(100% - 24px);overflow:auto}
 .manual-head .lede {font:500 16px/1.65 var(--sans)}
 @media(max-width:740px){
- .tile small {font-size:11px}
- .practice .tile.ally,.practice .tile.rival {top:24%}
  .game .maptools {max-height:max(96px,calc(100% - 205px));scrollbar-width:thin}
  .game .maptools button {width:36px;height:34px}
  .game .maptools .div {display:none}
@@ -218,8 +189,6 @@ body .card {border-radius:var(--r-md);border:1px solid var(--rule);box-shadow:no
 .game .roster .grow+span {grid-column:2/-1;grid-row:2;flex-direction:row!important}
 .game .roster>button {grid-column:3;grid-row:1}
 .game .roster .btn.small {min-height:34px}
-.tile.origin,.tile.ally {color:var(--sea)}
-.tile.rival {color:var(--oxblood)}
 .directory .roomLayout article>div {flex:1}
 
 .playDock {
