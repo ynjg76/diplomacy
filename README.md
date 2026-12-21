@@ -1,8 +1,7 @@
 # Dominion
 
 A browser strategy game of negotiation and simultaneous orders, set on **Terra**, an invented planet you can spin in 3D.
-Players can enter public Terra or host private worlds on the same geography. Players found a nation, talk with their neighbours, write secret orders,
-and once a day every order on the planet resolves at the same moment. No dice.
+Players can enter public Terra or host private worlds on Terra or generated maps. Nations negotiate and submit secret orders that resolve simultaneously each game day.
 
 This is a working prototype of the plan in the project's plan doc. The game is called Dominion (renamed from the working title Oathbound; the database schema and Supabase project keep the old name).
 
@@ -37,15 +36,15 @@ Other commands:
 
 ### Private worlds and forecasts
 
-Each account can host up to ten private games. The host starts as admin. Private games start without bots. Codes are reusable and grant membership to anyone who has one. Members must sign in. The offline demo remains single-world.
+Each account can host up to ten private games. The host starts as admin. Hosts can add computer nations, choose one of eight eras from Classical to Cold War, and set complexity, hazards and turn pace. Generated maps use a seed, size (260, 600, 1,200 or 2,200 regions), land shape and sea level. Codes are reusable and grant membership to anyone who has one. Members must sign in. The offline demo remains single-world.
 
 The original database is the account directory and public game. Private game snapshots including messages and reports live in its optional `rooms` array. This preserves existing saves and requires no SQL change. All games share the root write lock on Edge, so monitor snapshot size and contention before scaling. Deploy the client and Edge Function together.
 
-A regional event is scheduled 5–14 days after the previous one. The orders panel shows a two-day warning. A meteor, tornado, hurricane, blizzard or tsunami forces units in 1–3 regions to hold for one resolution. Combat and captures still proceed normally.
+Hazards can be off, rare, normal or frequent. At normal frequency, events are 5–14 game days apart. The orders panel shows a two-day warning. A meteor, tornado, hurricane, blizzard or tsunami forces units in 1–3 regions to hold for one resolution. Combat and captures still proceed normally.
 
 ### Testing the daily tick
 
-Orders resolve once a day at **20:00 UTC** by default. To test without waiting:
+Orders resolve once a day at **20:00 UTC** by default. Private games also support 12-hour and host-run turns. By default the day resolves when all active human players seal, even in a host-run game. Admins can disable this in Admin tools. To test without waiting:
 
 - In the game, open the gear menu (top right) and press **Resolve day N now**. By default only admins can do this; set `OPEN_TICK=1` to let every player use it (admins can also switch it in Admin tools).
 - Or run a fast test world: `TICK_EVERY_MINUTES=5 npm start`.
@@ -115,13 +114,13 @@ To start the world over, stop the server and delete `data/world.json`.
 
 ## What works
 
-- **Lobby** with an interactive globe, turn clock, nation standings, recent dispatches and four replayable order examples.
+- **Lobby** with an interactive globe, turn clock, nation standings, era and world previews, and four replayable order examples.
 - **Accounts**: Supabase Auth on the hosted site (email + password with confirmation and reset emails; Google and Discord ready to switch on); new players pick a ruler's name. Without Supabase settings the server falls back to its own accounts (scrypt-hashed passwords, httpOnly cookie).
 - **Found a nation**: seven cultures, starting spots offered in your culture's homeland and kept away from other nations, preset or custom name, motto, colour, and a flag built from heraldic parts (division, tinctures, charge).
 - **The planet**: about 2,200 regions generated from a seed (land, sea, coasts, ice caps, terrain, ~190 holdings, five continents plus isles, seven culture homelands), with generated names and lore lines. Borders are domain-warped so coasts look natural.
 - **3D globe and flat atlas map** (press F): painted atlas texture with hatched mountains, stippled forests and coastal contour lines; watercolour territory washes; ink borders; region labels that appear as you zoom; flat unit markers; order arrows; soft day–night terminator.
-- **Orders, two clicks**: click your unit, click a glowing target. Radial menu for Hold / Move / Support / Convoy; drag a unit onto a neighbour to move; keyboard (N next unit, H M S C, Z undo, Esc, F, Space to seal). Orders save automatically and are re-validated on the server.
-- **Rules engine**: deterministic adjudication with supports, support cutting, head-to-head battles, circular movement, convoys (multi-fleet chains, disruption), self-dislodgement protection, and convoy-paradox backup rule. 18 tests.
+- **Orders** use the map or the target list. Select a unit, then use Hold (H), Move (M), Support (S) or Convoy (C, ships at sea outside Simple). Drag a unit to move. N cycles units, Z undoes, Esc deselects, F switches maps, Space toggles sealing and ? opens the manual. Orders save automatically.
+- **Rules engine**: deterministic adjudication with supports, support cutting, head-to-head battles, circular movement, convoys (multi-fleet chains, disruption), self-dislodgement protection, and convoy-paradox backup rule.
 - **Daily tick** for the whole world: retreats resolved in the same tick (your standing preference, else toward home), holdings change hands, Muster Day every 7th day (build queue at home holdings or automatic; excess units disbanded farthest from home), fallen nations, dormancy after 7 days without orders (land becomes free cities), 3-day newcomer protection.
 - **Free cities**: every unowned holding starts with a strength-1 garrison that must be beaten with a supported attack.
 - **Computer-run nations** keep the world moving while it fills up.
@@ -138,12 +137,12 @@ To start the world over, stop the server and delete `data/world.json`.
 - **Retreat default**: the empty neighbour closest to home; two units retreating into the same region both disband.
 - **Fleets on coasts** can move coast-to-coast only along a shared sea. Legions move into non-adjacent coasts only by convoy.
 - **Ownership**: any land region you stand on with any unit becomes yours; only holdings count for musters.
-- **"Resolve now"** is open to all players by default for testing.
+- **"Resolve now"** is restricted to admins by default.
 
 ## Not built yet
 
 - Daily-results and reminder emails. Google / Discord sign-in need OAuth apps (see setup above).
-- Eras and rankings, pacts, the tutorial world, sound, browser notifications.
+- Rankings, pacts, the tutorial world, sound, browser notifications.
 - Levels of detail / tiled map for 5,000+ regions, staged opening of new coasts.
 - Moderation tools (report, mute).
 - Phone layout works but is basic.
@@ -152,7 +151,7 @@ To start the world over, stop the server and delete `data/world.json`.
 
 ```
 src/shared/   mapgen.ts (planet), names.ts (cultures, names, lore), engine.ts (adjudicator),
-              rules.ts (legal orders), game.ts (accounts, world, tick, chat), bots.ts
+              eras.ts (units), setup.ts (world settings and abilities), rules.ts (legal orders), game.ts (accounts, world, tick, chat), bots.ts
 src/server/   index.ts (Express API, scheduler), store.ts / pgstore.ts (file or Postgres),
               auth.ts (Supabase token check), rpc.ts (shared by server and Edge Function)
 src/edge/     game.ts (Supabase Edge Function)

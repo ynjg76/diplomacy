@@ -85,9 +85,9 @@ export function EraShowcase() {
 
 const DAY = [
   ['Talk', 'Make deals in private messages, form coalitions and decide who to trust. Nothing you promise is enforced.', 'chat'],
-  ['Write orders', 'Tell every unit to hold, move, support or convoy. Nobody sees your orders until the day resolves.', 'scroll'],
+  ['Write orders', 'Order moves, holds and support. Convoys are available outside Simple worlds. Nobody sees your orders until the day resolves.', 'scroll'],
   ['Everything moves at once', 'At the tick all orders resolve together. Equal force bounces; support breaks the tie.', 'globe'],
-  ['Muster', 'Every seventh day, each city you hold raises a unit. Lose cities and your army shrinks.', 'flag'],
+  ['Muster', 'Every seventh day, each holding supplies one unit. Build in empty home cities or disband excess units.', 'flag'],
 ] as const;
 
 export function DayCycle() {

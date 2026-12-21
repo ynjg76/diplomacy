@@ -58,10 +58,10 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
 .lobby :is(.launchPlay,.launchLink):hover svg {translate:4px}
 .deadline {display:flex;justify-content:space-between;font-size:14px;color:var(--ink-3);margin:18px 0 0}
 .deadline time {font:500 16px var(--mono);color:var(--ink)}
-.dispatches {display:grid;grid-template-columns:1fr 1fr;gap:8%;padding:36px 0 54px;border-top:1px solid var(--rule)}
+.dispatches {padding:36px 0 54px;border-top:1px solid var(--rule)}
 .dispatches h2,.lessonTitle h2 {margin:0 0 22px;letter-spacing:-.055em}
 .dispatches p {color:var(--ink-2);line-height:1.7}
-.dispatches a,.lessonTitle a {gap:8px;font-weight:750;color:var(--sea)}
+.lessonTitle a {gap:8px;font-weight:750;color:var(--sea)}
 .dispatches button {gap:14px;width:100%;padding:14px 4px;border-bottom:1px solid var(--rule);font-weight:750;text-align:left}
 .dispatches button span {margin-left:auto;font-size:13px;color:var(--ink-3)}
 .training {border-top:1px solid var(--rule);padding:40px 0;scroll-margin-top:15px}
@@ -307,7 +307,7 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
   .dispatches section.in > :nth-child(4) {animation-delay:140ms!important}
   .dispatches section.in > :nth-child(5) {animation-delay:210ms!important}
   .dispatches section.in > :nth-child(6) {animation-delay:280ms!important}
-  @media (min-width:901px) {.reveal-on .dispatches section + section {transition-delay:.12s}}
+
 }
 @keyframes dispatchEnter {from {opacity:0;transform:translateY(18px)}}
 
@@ -460,3 +460,5 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
   .dayCycle ol {grid-template-columns:1fr}
   .sizeRow {grid-template-columns:110px minmax(0,1fr) 44px}
 }
+
+.game .helpcard {max-height:calc(100% - 24px);overflow-y:auto}

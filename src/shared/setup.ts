@@ -28,7 +28,7 @@ export const LAND_LABELS: Record<LandShape, string> = { continents: 'Continents'
 export const SEA_LABELS: Record<SeaLevel, string> = { low: 'Low (more land)', normal: 'Normal', high: 'High (less land)' };
 export const COMPLEXITY: Record<Complexity, { label: string; text: string }> = {
   simple: { label: 'Simple', text: 'Two basic units, no convoys, no era rules. Good for a first game.' },
-  standard: { label: 'Standard', text: 'The basic units plus the era\'s signature unit and main rule.' },
+  standard: { label: 'Standard', text: 'Basic units and convoys, plus any Standard units and rules for this era.' },
   advanced: { label: 'Advanced', text: 'Every unit and rule of the era.' },
 };
 export const HAZARD_LABELS: Record<Hazards, string> = { off: 'Off', rare: 'Rare', normal: 'Normal', frequent: 'Frequent' };

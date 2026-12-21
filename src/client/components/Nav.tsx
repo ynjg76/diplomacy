@@ -6,7 +6,7 @@ export function TopNav() {
   const { me, api, refreshMe } = useApp();
   const [route] = useRoute();
   const [open, setOpen] = useState(false);
-  const links = [['/', 'Lobby'], ...(!api.demo ? [['/worlds','Worlds']] : []), ['/chronicle','Chronicle'], ['/manual','How to play']];
+  const links = [['/', 'Lobby'], ...(!api.demo ? [['/worlds','Worlds']] : []), ...(route === '/' ? [] : [['/chronicle','Chronicle']]), ['/manual','How to play']];
   return <header className="mast" onKeyDown={e=>{if(e.key==='Escape') setOpen(false)}}>
     <a className="wordmark" href="#/">Dominion</a>
     <nav id="site-links" className={open?'expanded':''}>

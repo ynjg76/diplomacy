@@ -11,7 +11,7 @@ import type { GlobeView } from '../globe/GlobeView';
 import { DayCycle, EraShowcase, WorldBuilder } from '../components/Showcase';
 
 const lessons = [
-  ['Attack','A tie keeps the city safe','Your legion attacks a free city. Both sides have one point of strength. The garrison stays and your legion returns home.','1 against 1 · Blocked'],
+  ['Attack','A tie keeps the city safe','Your legion attacks a free city. Both sides have one point of strength. The garrison stays and your legion stays where it started.','1 against 1 · Blocked'],
   ['Support','One ally tips the balance','A neighbouring legion supports the same attack. If that support holds, the combined force beats the garrison and takes the city.','2 against 1 · Captured'],
   ['Cut support','A diversion saves the city','A rival attacks the supporting legion from another region. That cuts its support, even if the rival fails to move in.','1 against 1 · Blocked'],
   ['Convoy','A fleet opens a new route','Your legion orders a move across the sea. The fleet orders a matching convoy. If the fleet stays in place, the legion reaches the empty coast.','Route intact · Landed'],
@@ -28,7 +28,7 @@ function Training() {
   },[]);
   const [run, setRun] = useState(0);
   return <Tabs.Root ref={board} data-reveal="" className="training" defaultValue="0">
-    <div className="lessonTitle"><h2>Try an order</h2><a href="#/manual">Full rules <ChevronRight size={16}/></a></div>
+    <div className="lessonTitle"><h2>Try an order on Terra</h2><a href="#/manual">Full rules <ChevronRight size={16}/></a></div>
     <Tabs.List aria-label="Order scenarios">{lessons.map(([name],i)=>
       <Tabs.Trigger key={name} value={String(i)}>{name}</Tabs.Trigger>)}</Tabs.List>
     {lessons.map(([name,title,body,result],i)=><Tabs.Content key={name} value={String(i)}>
@@ -98,7 +98,7 @@ export function Landing() {
         <a ref={play} className="launchPlay" href={destination}>{action}<ArrowRight/></a>
         {!api.demo && <a className="launchLink" href="#/worlds">Create or join a world<ChevronRight/></a>}
         <button className="launchLink" onClick={()=>document.querySelector('.training')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>Learn the orders<ChevronRight/></button>
-        {world && <div className="deadline">Next turn in <time>{fmtCountdown(world.nextTickAt-now)}</time></div>}
+        {world && <div className="deadline">{world.settings.manual ? 'Host-run turns' : <>Next turn in <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</div>}
       </section>
     </div>
     <div className="dispatches">
@@ -108,10 +108,6 @@ export function Landing() {
           const id=world?.owner.findIndex(o=>o===n.id) ?? -1;
           if(id>=0){inspect(id); document.querySelector('.planet')?.scrollIntoView({block:'center'})}
         }}><small>{i+1}</small><Flag flag={n.flag} width={30}/>{n.name}<span>{n.holdings} holdings</span><ChevronRight size={16}/></button>)}
-      </section>
-      <section data-reveal=""><h2>Latest dispatches</h2>
-        {world?.headlines.length?world.headlines.slice(0,3).map((h,i)=><p key={i}>{h}</p>):<p>The first dispatch will appear when the turn resolves.</p>}
-        <a href="#/chronicle">Read the chronicle <ArrowRight size={16}/></a>
       </section>
     </div>
     <EraShowcase/>
@@ -123,7 +119,7 @@ export function Landing() {
         play.current?.focus({preventScroll:true});
         window.scrollTo({top:0,behavior:reducedMotion()?'instant':'smooth'});
       }}><ArrowUp size={19}/></button>
-      {world && <span>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></span>}
+      {world && <span>{world.settings.manual ? 'Host-run turns' : <>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</span>}
       <a tabIndex={docked ? 0 : -1} href={destination}>{action}<ArrowRight size={18}/></a>
     </div>
   </main></>;

@@ -90,7 +90,7 @@ export function checkOrder(ctx: Ctx, nation: number, o: Order): string | null {
     if (rules?.convoys === false) return 'Convoys are not used in Simple worlds.';
     if (u.type !== 'fleet' || map.regions[u.region].type !== 'sea') return 'Only fleets at sea can convoy.';
     const t = at.get(o.target);
-    if (!t || t.type !== 'legion') return 'Only legions can be convoyed.';
+    if (!t || t.type !== 'legion') return 'Only land units can be convoyed.';
     if (map.regions[o.to].type !== 'land') return 'Convoys must land on a coast.';
     return null;
   }
@@ -115,8 +115,19 @@ function supportsMove(o: Order | undefined, from: number, to: number) {
   return !!o && o.kind === 'support' && o.target === from && o.to === to;
 }
 
+/** Planned attack before cuts, competing moves and dislodgements. */
+export function plannedStrength(unit: Unit, to: number, units: Unit[], plan: Order[], rules: UnitRules) {
+  let strength = 1 + (rules.attackBonus?.(unit, to) ?? 0);
+  for (const order of plan) {
+    if (!supportsMove(order, unit.region, to)) continue;
+    const supporter = units.find(u => u.region === order.unit);
+    if (supporter) strength += rules.supportWeight?.(supporter, to) ?? 1;
+  }
+  return strength;
+}
+
 /** Warnings, keyed by unit region, for one nation's planned orders. units: everything on the board. */
-export function orderWarnings(map: GameMap, nation: number, units: Unit[], orders: Map<number, Order>): Map<number, string> {
+export function orderWarnings(map: GameMap, nation: number, units: Unit[], orders: Map<number, Order>, rules?: UnitRules): Map<number, string> {
   const out = new Map<number, string>();
   const at = new Map(units.map((u) => [u.region, u]));
   const mine = units.filter((u) => u.nation === nation);
@@ -126,10 +137,10 @@ export function orderWarnings(map: GameMap, nation: number, units: Unit[], order
     if (!o) continue;
     if (o.kind === 'move') {
       const twin = mine.find((v) => v !== u && orders.get(v.region)?.kind === 'move' && (orders.get(v.region) as any).to === o.to);
-      if (twin) { out.set(u.region, `Your unit in ${name(twin.region)} is also moving to ${name(o.to)}. Two moves into one place block each other: have one move and the other support it.`); continue; }
+      if (twin) { out.set(u.region, `Your unit in ${name(twin.region)} is also moving to ${name(o.to)}. Equal attacks block each other. Consider changing the plan so you have one move and the other support it.`); continue; }
       const defender = at.get(o.to);
       const supported = mine.some((v) => v !== u && supportsMove(orders.get(v.region), u.region, o.to));
-      if (defender && defender.nation !== nation && !supported) {
+      if (defender && defender.nation !== nation && !supported && (rules?.attackBonus?.(u, o.to) ?? 0) <= (rules?.holdBonus?.(defender) ?? 0)) {
         out.set(u.region, defender.nation === 0
           ? `${name(o.to)} has a free-city garrison. One unit alone only bounces off it: give another unit a support order for this move.`
           : `${name(o.to)} is occupied. An attack without support only wins if the defender leaves: add a support order.`);

@@ -26,8 +26,14 @@ export function Found() {
 
   useEffect(() => { if (me === null) go('/signup'); else if (me?.nationId) go('/play'); }, [me]);
   useEffect(() => {
-    api.call<Spot[]>('startSpots', { culture }).then((s) => { setSpots(s); setSpot(s[0] ?? null); });
+    let active = true;
+    setSpots([]);
+    setSpot(null);
+    api.call<Spot[]>('startSpots', { culture }).then((s) => {
+      if (active) { setSpots(s); setSpot(s[0] ?? null); }
+    }).catch((e) => { if (active) toast(e.message); });
     setName((n) => (n && !CULTURES.some((x) => x.nations.includes(n)) ? n : c.nations.find((x) => !taken.has(x)) ?? ''));
+    return () => { active = false; };
   }, [culture]);
   useEffect(() => {
     if (!g.current) return;
@@ -73,7 +79,7 @@ export function Found() {
               ))}
             </div>
           )}
-          <p className="muted" style={{ fontSize: '0.82rem' }}>You start with three holdings, two legions and a fleet if you have a coast. Starts are kept away from other nations.</p>
+          <p className="muted" style={{ fontSize: '0.82rem' }}>You start with three holdings and one basic unit in each. If any are coastal, one unit is a ship. Starts are kept away from other nations.</p>
           <div className="step"><span className="n">3</span><h3>Name and banner</h3></div>
           <label htmlFor="nn">Nation name</label>
           <input id="nn" value={name} onChange={(e) => setName(e.target.value)} maxLength={32} />

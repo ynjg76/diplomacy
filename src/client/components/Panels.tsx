@@ -4,7 +4,7 @@ import { Flag, Icon } from './Art.tsx';
 import { adjudicate, type Order, type Unit } from '../../shared/engine.ts';
 import type { DayReport, Standing } from '../../shared/game.ts';
 import { adjacentFor } from '../../shared/mapgen.ts';
-import { orderWarnings } from '../../shared/rules.ts';
+import { orderWarnings, plannedStrength } from '../../shared/rules.ts';
 import { rulesFor, setupOf } from '../../shared/setup.ts';
 import { basicUnit, eraById, roster, specOf } from '../../shared/eras.ts';
 import { cultureById } from '../../shared/names.ts';
@@ -41,18 +41,18 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
   const frozen = new Set(event?.day === world.day ? event.regions : []);
   const plan = [...orders.values()].filter(o => !frozen.has(o.unit));
   const simulation = adjudicate(map, world.units.map(u => ({...u})), plan, rules);
-  function preview(o: Order) {
+  function preview(o: Order, unit: Unit) {
     if (frozen.has(o.unit)) return 'Forced hold this turn due to ' + event?.kind + '.';
     const result = simulation.results.find(r => r.order.unit === o.unit);
     if (o.kind === 'move') {
-      const strength = 1 + plan.filter(s => s.kind === 'support' && s.target === o.unit && s.to === o.to).length;
+      const strength = plannedStrength(unit, o.to, units, plan, rules);
       return 'Planned strength ' + strength + (result?.success && result.order.kind === "move" ? ' · Advances if others hold. A rival move or cut support could stop it.' : ' · Blocked if others hold. Check support and the route.');
     }
     if (o.kind === 'hold') return 'Defends here. An attacker must beat your defence to force a retreat.';
-    if (o.kind === 'support') return 'Adds one strength if the orders match. An attack here can cut support.';
-    return 'The legion must order the crossing. Losing a fleet can break the route.';
+    if (o.kind === 'support') return `Adds ${rules.supportWeight?.(unit, o.to ?? o.target) ?? 1} strength if the orders match. An attack here can cut support.`;
+    return 'The passenger needs a matching move. Losing a fleet can break the route.';
   }
-  const warnings = orderWarnings(map, n.id, world.units, orders);
+  const warnings = orderWarnings(map, n.id, world.units, new Map(plan.map(o => [o.unit, o])), rules);
   return (
     <div className="orders-panel">
       <header className="op-head">
@@ -75,7 +75,7 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
                 <span className="body">
                   <b>{specOf(era, u).name} in {name(u.region)}</b>
                   <span className="ord">{o ? <><Icon name={o.kind} size={14} />{text(o)}</> : <span className="muted">No order yet, will hold</span>}</span>
-                  {o && <span className="outcome">{preview(o)}</span>}
+                  {o && <span className="outcome">{preview(o, u)}</span>}
                   {warnings.has(u.region) && <span className="owarn" role="note">{warnings.get(u.region)}</span>}
                 </span>
               </button>

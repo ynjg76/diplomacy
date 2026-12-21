@@ -198,7 +198,7 @@ export function Play() {
       }
       // in the middle of a two-click order, a wrong click explains itself instead of dropping the order
       if ((mode === 'support' || mode === 'convoy') && r !== sel.region) {
-        if (mode === 'convoy' && helper === null) toast(u?.type === 'legion' ? 'This fleet cannot carry that legion. It must stand on a coast of these waters.' : 'Click a legion on a coast next to this fleet.');
+        if (mode === 'convoy' && helper === null) toast(u?.type === 'legion' ? 'This ship cannot carry that unit. Choose a highlighted coastal unit.' : 'Choose a highlighted coastal unit.');
         else if (mode === 'convoy') toast('Click a glowing coast to land on. Press Esc to cancel.');
         else if (helper === null) toast(u ? 'Your unit cannot reach anywhere that unit could go.' : 'Click a unit to support: yours or another nation’s.');
         else toast('Click a glowing region. Press Esc to cancel.');
@@ -210,6 +210,7 @@ export function Play() {
     if (!leftOpen || left !== 'region') { setLeft('region'); setMPanel('left'); setLeftOpen(true); }
   };
   const onDrag = (from: number, to: number) => {
+    if (replay) return;
     const u = unitAt.get(from);
     if (!u || u.nation !== myId) return;
     if (moveTargets(map, u, units, rules).includes(to)) { setOrder({ kind: 'move', unit: from, to }, false); }
@@ -227,17 +228,21 @@ export function Play() {
       const key = e.key.toLowerCase();
       if (key === '?' || (key === '/' && e.shiftKey)) { e.preventDefault(); setManual((m) => !m); return; }
       if (key === 'escape' && manual) { setManual(false); return; }
+      if (manual || adminOpen) return;
+      if (key === 'escape' && help) { setHelp(false); return; }
       if (key === 'escape' && tour !== null) { endTour(); return; }
       if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
       if (t.closest('button,a,summary') && [' ', 'enter', 'tab'].includes(key)) return;
+      if (replay && key !== 'f') return;
       if (key === 'n' || (key === 'tab' && selected !== null)) {
         e.preventDefault();
         if (!myUnits.length) return;
         const i = myUnits.findIndex((u) => u.region === (selected ?? lastSel.current));
-        const step = e.shiftKey ? myUnits.length - 1 : 1;
-        let nx = myUnits[(i + step) % myUnits.length];
+        const step = e.shiftKey ? -1 : 1;
+        const start = i < 0 && e.shiftKey ? 0 : i;
+        let nx = myUnits[(start + step + myUnits.length) % myUnits.length];
         // prefer the next unit that still has no order
-        for (let k = 1; k <= myUnits.length; k++) { const c = myUnits[(i + step * k) % myUnits.length]; if (!orders.has(c.region)) { nx = c; break; } }
+        for (let k = 1; k <= myUnits.length; k++) { const c = myUnits[(start + step * k + myUnits.length) % myUnits.length]; if (!orders.has(c.region)) { nx = c; break; } }
         setSelected(nx.region); setMode('move'); setHelper(null); g.current?.flyTo(nx.region);
       } else if (key === 'escape' || key === 'enter') finish();
       else if (key === 'z' && !e.metaKey) doUndo();
@@ -255,10 +260,12 @@ export function Play() {
   });
 
   const toggleFlat = () => { const f = !flat; setFlat(f); g.current?.setFlat(f); };
+  const timing = (world?.settings.manual ? 'The turn ends when the host resolves it' : 'The turn ends at the deadline')
+    + (world?.settings.autoResolve === false ? '.' : ' or when all active players seal.');
   const toggleReady = async () => {
     if (!my?.nation) return;
     if (!my.ready) clearTimeout(saveTimer.current);
-    try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. The day resolves at the tick, or as soon as every player has sealed.'); } catch (e: any) { toast(e.message); }
+    try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. ' + timing); } catch (e: any) { toast(e.message); }
   };
   const resolveNow = async () => {
     setMenu(false);
@@ -286,7 +293,7 @@ export function Play() {
   if (replay) barText = `Replaying day ${replay.day}. Coloured arrows show every order; red ones failed.`;
   else if (sel && mode === 'move') barText = 'Click a highlighted region to move there, or pick another order.';
   else if (sel && mode === 'support') barText = helper === null ? 'Click the unit you want to help.' : `Click where ${map.regions[helper].name} is going, or click it again to help it hold.`;
-  else if (sel && mode === 'convoy') barText = helper === null ? (targets.length ? 'Click the legion to carry. Glowing legions can board.' : 'No legion stands on a coast of these waters, so there is nothing to carry yet.') : `Click the coast where ${map.regions[helper].name}’s legion lands.`;
+  else if (sel && mode === 'convoy') barText = helper === null ? (targets.length ? 'Choose a highlighted unit to carry.' : 'No eligible passenger has a route through these waters.') : `Click the coast where ${map.regions[helper].name}’s unit lands.`;
   else if (sel) barText = 'Current order: ' + describeOrder(map, orders.get(sel.region) ?? { kind: 'hold', unit: sel.region }, uname(sel));
 
   return (
@@ -301,13 +308,13 @@ export function Play() {
         </a>
         <div className="grow" />
         <div className={`daychip ${left_ms < 3600000 ? 'urgent' : ''}`} title={world.daysToMuster === 0 ? 'Muster day: build or disband after this tick' : `Muster in ${world.daysToMuster} days`}>
-          <span>Day {world.day}</span><span className="t">{fmtCountdown(left_ms)}</span>
-          {world.stats.players > 0 && <span className="sealedcount" title="Players who have sealed today's orders. The day resolves when everyone has.">{world.stats.sealed}/{world.stats.players} sealed</span>}
+          <span>Day {world.day}</span><span className="t">{world.settings.manual ? 'Host-run' : fmtCountdown(left_ms)}</span>
+          {world.stats.players > 0 && <span className="sealedcount" title={timing}>{world.stats.sealed}/{world.stats.players} sealed</span>}
         </div>
         <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-expanded={manual}>
           <Icon name="book" size={16} /><span className="hide-sm">Game Manual</span>
         </button>
-        <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} onClick={toggleReady} title="Seal orders (Space). Unassigned units hold.">
+        <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} onClick={toggleReady} title={my.ready ? "Unseal orders (Space)" : "Seal orders (Space). Unassigned units hold."}>
           <span className="seal">{my.ready && <Icon name="seal" size={14} />}</span>{my.ready ? 'Orders sealed' : missing ? `Seal · ${missing} hold` : 'Seal my orders'}
         </button>
         <button className="btn small ghost" style={{ width: 36, height: 36, padding: 0, borderRadius: '50%' }} onClick={() => setMenu(!menu)} aria-label="Settings"><Icon name="gear" /></button>
@@ -323,7 +330,7 @@ export function Play() {
                 <p className="muted" style={{ fontSize: '0.78rem' }}>Testing tool: runs the daily tick immediately for the whole world.</p>
               </>
             )}
-            {me?.isAdmin && <TickSettings />}
+            {me?.isAdmin && !world.settings.manual && <TickSettings />}
             {me?.isAdmin && <button className="btn small" style={{ marginTop: '0.6rem' }} onClick={() => { setMenu(false); setAdminOpen(true); }}>Admin tools: skip days, place units…</button>}
             <hr className="rule" />
             <button className="btn small ghost" onClick={async () => { await api.call('logout'); await refreshMe(); go('/'); }}>Log out</button>
@@ -370,7 +377,7 @@ export function Play() {
         }} />
         {replay && <div className="banner">Replay of day {replay.day} · <button className="btn small" onClick={() => g.current?.animateFrom(replay.before)}>Play again</button> <button className="btn small ghost" onClick={() => setReplay(null)}>Back to today</button></div>}
         {!replay && my.protected && !sel && !hideProt && tour === null && (
-          <div className="banner">Free cities are fair game. Other players can’t attack you, or be attacked by you, until day {n.protectedUntil}.
+          <div className="banner">Free cities are fair game. Direct attacks between you and other nations are blocked until day {n.protectedUntil}.
             <button className="x" aria-label="Dismiss" onClick={() => { prefs.set('ob-prot-seen', String(n.protectedUntil)); setHideProt(true); }}><Icon name="x" size={14} /></button>
           </div>
         )}
@@ -407,9 +414,9 @@ export function Play() {
         {tour !== null && !replay && (() => {
           const steps: [string, string][] = [
             [`This is ${n.name}`, 'Your units wear a gold ring and your borders glow. Hover any region to see who owns it. The house button on the right always brings you back here.'],
-            ['Give each unit an order', 'Click one of your units. A bar opens at the bottom: Hold, Move, Support or Convoy. To move, click a glowing neighbour or drag the unit onto it.'],
-            ['Take a free city', 'Grey castles are free cities with one guard. Move one unit in and have a second unit support that move. Two beats one, and the city is yours.'],
-            ['Seal your orders', `When every unit has an order, press Seal my orders up here. The day resolves when the countdown ends, for everyone at once.`],
+            ['Give each unit an order', 'Select a unit on the map or in Orders. Pick a highlighted region or use Choose destination. The order bar shows the actions available to that unit.'],
+            ['Take a free city', 'Free cities have one guard. Move one unit in and have a second unit support that move. Two beats one, and the city is yours.'],
+            ['Seal your orders', `Press Seal at the top. Units without orders hold. ${timing}`],
             ['The manual is always here', 'Open the Game Manual whenever you are unsure. You can also press the ? key. It has every rule and a battle you can try out.'],
           ];
           const [title, text] = steps[tour];
@@ -439,10 +446,12 @@ export function Play() {
             <h4>Shortcuts</h4>
             <div className="keygrid">
               <span className="kbd">N</span><span>Next unit without orders</span>
-              <span className="kbd">H M S C</span><span>Hold, move, support, convoy</span>
+              <span className="kbd">H M S</span><span>Hold, move, support</span>
+              {rules?.convoys !== false && <><span className="kbd">C</span><span>Convoy with a ship at sea</span></>}
+              <span className="kbd">Esc</span><span>Close help or deselect</span>
               <span className="kbd">Z</span><span>Undo</span>
               <span className="kbd">F</span><span>Globe or flat map</span>
-              <span className="kbd">Space</span><span>Seal my orders</span>
+              <span className="kbd">Space</span><span>Seal or unseal</span>
               <span className="kbd">?</span><span>Game Manual</span>
             </div>
           </div>
@@ -490,7 +499,7 @@ export function Play() {
                   <span className="unitbadge idle"><Icon name={missing ? 'legion' : 'seal'} size={18} /></span>
                   <span>
                     <b>{missing ? `${missing} of ${myUnits.length} units still need orders` : myUnits.length ? 'Every unit has an order' : 'No units on the board'}</b>
-                    <small>{lastSet && Date.now() - lastSet.at < 6000 ? `Order set: ${lastSet.text}.` : missing ? 'Click one of your units on the map, or press N to start with the first.' : my.ready ? 'Your orders are sealed. You can still change them until the tick.' : 'Seal your orders when you are happy with them.'}</small>
+                    <small>{lastSet && Date.now() - lastSet.at < 6000 ? `Order set: ${lastSet.text}.` : missing ? 'Click one of your units on the map, or press N to start with the first.' : my.ready ? 'Your orders are sealed. You can change them until the turn ends.' : 'Seal your orders when you are happy with them.'}</small>
                   </span>
                 </div>
                 {missing > 0 && <button className="btn small primary" onClick={() => { const u = myUnits.find((x) => !orders.has(x.region)); if (u) { setSelected(u.region); setMode('move'); setHelper(null); g.current?.flyTo(u.region); } }}>Give orders</button>}
@@ -523,15 +532,17 @@ function TickSettings() {
   const s = world!.settings;
   const [hour, setHour] = useState(s.tickHourUtc);
   const [every, setEvery] = useState(s.tickEveryMinutes);
-  const save = async () => { try { await api.call('setTickSchedule', { hour, minute: 0, everyMinutes: every }); await refreshWorld(); toast('Schedule saved.'); } catch (e: any) { toast(e.message); } };
+  const [minute, setMinute] = useState(s.tickMinuteUtc);
+  const save = async () => { try { await api.call('setTickSchedule', { hour, minute, everyMinutes: every }); await refreshWorld(); toast('Schedule saved.'); } catch (e: any) { toast(e.message); } };
   return (
     <div style={{ marginTop: '0.6rem' }}>
       <div className="eyebrow">World schedule (admin)</div>
       <div className="row2" style={{ marginTop: '0.4rem' }}>
         <label style={{ margin: 0 }}>Daily tick, UTC hour<input type="number" min={0} max={23} value={hour} onChange={(e) => setHour(Number(e.target.value))} /></label>
-        <label style={{ margin: 0 }}>Or every N minutes<input type="number" min={0} value={every} onChange={(e) => setEvery(Number(e.target.value))} /></label>
+        <label style={{ margin: 0 }}>UTC minute<input type="number" min={0} max={59} value={minute} onChange={(e) => setMinute(Number(e.target.value))} /></label>
+        <label style={{ margin: 0 }}>Interval in minutes<input type="number" min={0} value={every} onChange={(e) => setEvery(Number(e.target.value))} /></label>
       </div>
-      <p className="muted" style={{ fontSize: '0.75rem' }}>Leave minutes at 0 for one tick a day. A test world can tick every 5 minutes.</p>
+      <p className="muted" style={{ fontSize: '0.75rem' }}>Set the interval to 0 for a daily turn at the UTC time above. An interval of 720 means every 12 hours.</p>
       <button className="btn small" onClick={save}>Save schedule</button>
     </div>
   );

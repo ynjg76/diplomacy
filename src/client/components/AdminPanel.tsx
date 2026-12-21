@@ -1,3 +1,4 @@
+import { basicUnit, eraById } from '../../shared/eras.ts';
 // Admin testing tools. Shown only to world admins; every action is checked again on the server.
 import { useEffect, useState } from 'react';
 import { useApp } from '../state.tsx';
@@ -12,6 +13,7 @@ type Overview = {
 
 export function AdminPanel({ region, onClose, onChanged }: { region: number | null; onClose: () => void; onChanged: () => Promise<void> | void }) {
   const { api, map, world, me, toast } = useApp();
+  const era = eraById(world?.setup?.era);
   const [ov, setOv] = useState<Overview | null>(null);
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState(1);
@@ -55,7 +57,7 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
               Let every player use “Resolve now”
             </label>
             <label className="admin-check">
-              <input type="checkbox" checked={ov.settings.autoResolve !== false} disabled={busy} onChange={(e) => run('adminSetAutoResolve', { on: e.target.checked }, (x) => (x.settings.autoResolve ? 'The day now resolves as soon as every player has sealed.' : 'The day now waits for the scheduled tick.'))} />
+              <input type="checkbox" checked={ov.settings.autoResolve !== false} disabled={busy} onChange={(e) => run('adminSetAutoResolve', { on: e.target.checked }, (x) => (x.settings.autoResolve ? 'The day now resolves as soon as every player has sealed.' : 'Sealing no longer resolves the day early.'))} />
               Resolve as soon as every player has sealed
             </label>
           </section>
@@ -74,7 +76,7 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
                       {active.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                     </select>
                     <select value={unitType} onChange={(e) => setUnitType(e.target.value as any)} aria-label="Unit type">
-                      <option value="legion">Legion</option><option value="fleet">Fleet</option>
+                      <option value="legion">{basicUnit(era, 'legion').name}</option><option value="fleet">{basicUnit(era, 'fleet').name}</option>
                     </select>
                     <button className="btn small" disabled={busy} onClick={() => run('adminPlaceUnit', { region: r.id, type: unitType, nation: unitNation }, () => 'Unit placed.')}>Place</button>
                   </div>

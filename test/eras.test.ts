@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { adjudicate, type Unit, type Order } from '../src/shared/engine.ts';
 import { generateMap, buildRaster, type GameMap, type Region } from '../src/shared/mapgen.ts';
 import { rulesFor, normalizeSetup, TERRA_SETUP, type WorldSetup } from '../src/shared/setup.ts';
-import { checkOrder, moveTargets, supportReach } from '../src/shared/rules.ts';
+import { orderWarnings, plannedStrength, checkOrder, moveTargets, supportReach } from '../src/shared/rules.ts';
 import { ERAS, roster } from '../src/shared/eras.ts';
 import { Game, newDb } from '../src/shared/game.ts';
 
@@ -57,6 +57,27 @@ describe('setup', () => {
       expect(basic.map((u) => u.base).sort()).toEqual(['fleet', 'legion']);
       expect(roster(e, 'advanced').length).toBeGreaterThan(basic.length);
     }
+  });
+});
+
+describe('era order advice', () => {
+  it('includes attack bonuses and double siege support in the planned strength', () => {
+    const units = [U('L1', 1, 'cavalry'), U('L2', 0), U('L3', 1, 'siege')];
+    const rules = rulesFor(setup('classical'), board, { units, owner: owner({}), nations: [] });
+    const move = mv('L1', 'L2');
+    const plan = [move, sup('L3', 'L1', 'L2')];
+    expect(plannedStrength(units[0], id('L2'), units, plan, rules)).toBe(4);
+    expect(plannedStrength(units[0], id('L2'), units, [move], rules)).toBe(2);
+    expect(orderWarnings(board, 1, units, new Map([[move.unit, move]]), rules).size).toBe(0);
+    expect(ok(adjudicate(board, units, [move], rules), 'L1')).toBe(true);
+  });
+
+  it('still warns when a defence bonus matches the attack bonus', () => {
+    const units = [U('L1', 1, 'tank'), { ...U('L2', 2), held: 1 }];
+    const rules = rulesFor(setup('ww1'), board, { units, owner: owner({}), nations: [] });
+    const move = mv('L1', 'L2');
+    expect(orderWarnings(board, 1, units, new Map([[move.unit, move]]), rules).get(move.unit)).toMatch(/occupied/);
+    expect(ok(adjudicate(board, units, [move], rules), 'L1')).toBe(false);
   });
 });
 
