@@ -1,3 +1,4 @@
+import { goals } from '../../shared/campaign';
 // The "Create a world" form: era, map, size, complexity and pace, with a flat preview of the map.
 import { useEffect, useRef, useState } from 'react';
 import { Dices } from 'lucide-react';
@@ -179,6 +180,12 @@ export function WorldSetupForm({ busy, onCreate, onCancel }: { busy: boolean; on
 
       <section className="options">
         <h3><span className="stepno">4</span>Options</h3>
+        <label>Victory condition<select value={s.victory ?? 'sandbox'} onChange={e => set('victory', e.target.value as keyof typeof goals)}>
+          {Object.entries(goals).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {s.victory === 'timed' && <label>Game days<select value={s.duration ?? 60} onChange={e => set('duration', Number(e.target.value))}>
+          {[30, 60, 100].map(d => <option key={d}>{d}</option>)}
+        </select></label>}
         <label>Hazards<select value={s.hazards} onChange={(e) => set('hazards', e.target.value as any)}>{Object.entries(HAZARD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Days resolve<select value={s.pace} onChange={(e) => set('pace', e.target.value as any)}>{Object.entries(PACE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Computer nations<select value={s.bots} onChange={(e) => set('bots', e.target.value as any)}>{Object.entries(BOT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

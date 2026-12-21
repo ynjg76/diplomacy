@@ -14,7 +14,7 @@ export function Chronicle() {
       <TopNav />
       <div className="page">
         <h1 style={{ textAlign: 'center', margin: '0.6rem 0 0.2rem' }}>Chronicle</h1>
-        <p className="muted" style={{ textAlign: 'center', fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{world?.name} · Day {world?.day ?? '…'}</p>
+        <p className="muted" style={{ textAlign: 'center', fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{world?.name} · Day {world?.outcome?.day ?? world?.day ?? '…'}</p>
         <hr className="rule" />
         <div className="infoGrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2.5rem' }}>
           <div>
@@ -71,6 +71,18 @@ export function NationPage({ id }: { id: number }) {
           </div>
         </div>
         <hr className="rule" />
+        <h2>Nation records</h2>
+        <p>Capital · {n.capital != null ? map.regions[n.capital].name : 'None'}</p>
+        {!!d.former?.length && <p>Former capitals · {d.former.map((r: number) => map.regions[r].name).join(', ')}</p>}
+        {d.records && <>
+          <div className="recordGrid">{[
+            ['Peak territory', d.records.peakLand], ['Largest military', d.records.army],
+            ['Holdings taken', d.records.taken], ['Holdings lost', d.records.lost],
+            ['Successful attacks', d.records.attacks],
+            ['Days survived', n.status !== 'active' && !d.records.ended ? 'Unknown' : Math.max(0, (d.records.ended ?? (world?.day ?? n.foundedDay) - 1) - n.foundedDay + 1)]
+          ].map(([label, value]) => <div key={label}><strong>{value}</strong>{label}</div>)}</div>
+          <p className="muted">Records use available reports from day {d.records.since}. Territory peaks track recorded borders. Successful attacks are moves into previously occupied enemy or garrison regions.</p>
+        </>}
         <div className="infoGrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
           <div className="card">
             <div className="eyebrow">Holdings over time</div>

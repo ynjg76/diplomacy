@@ -192,7 +192,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
               {mine && !n.coalition && <button className="btn small ghost" onClick={() => run('inviteToCoalition', { nation: n.id }, `Invitation sent to ${n.name}.`)}>Invite</button>}
             </span>
           )}
-          <button className="btn small ghost" aria-label={`Locate ${n.name}`} title="Show on map" onClick={() => n.home[0] !== undefined && onLocate(n.home[0])}><Icon name="globe" size={14} /></button>
+          <button className="btn small ghost" aria-label={`Locate ${n.name}`} title="Show on map" onClick={() => onLocate(n.capital ?? world.owner.indexOf(n.id))}><Icon name="globe" size={14} /></button>
         </div>
       ))}
     </div>
@@ -225,7 +225,7 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
                   <ul>{mine.map((x, i) => <li key={i} className={x.success ? 'result-ok' : 'result-bad'}>{x.text}{x.success ? '' : <span className="why"> ({x.why ?? x.note ?? 'failed'})</span>}</li>)}</ul>
                 </>}
                 {lost.length > 0 && <ul>{lost.map((d, i) => <li key={i} className="result-bad">Your {specOf(eraById(setupOf(world ?? {}).era), d.unit).name.toLowerCase()} in {map.regions[d.unit.region].name} was driven out{d.to !== null ? ` to ${map.regions[d.to].name}` : ' and disbanded'}.</li>)}</ul>}
-                <div style={{ padding: '0 0.6rem 0.6rem' }}><button className="btn small" onClick={() => onReplay(r)}>Replay on the map</button></div>
+                {!world?.outcome && <div style={{ padding: '0 0.6rem 0.6rem' }}><button className="btn small" onClick={() => onReplay(r)}>Replay on the map</button></div>}
               </>
             )}
           </div>
@@ -239,10 +239,12 @@ export function RegionTab({ region, locate }: { region: number | null; locate: (
   const { map, world } = useApp();
   const [query,setQuery] = useState('');
   const matches = query.trim() ? map.regions.filter(r=>searchKey(r.name).includes(searchKey(query))).slice(0,8) : [];
+  const countries = query.trim() ? world?.nations.filter(n => n.status === 'active' && searchKey(n.name).includes(searchKey(query))).slice(0, 6) ?? [] : [];
   const search = <div className="lookup">
-    <input type="search" aria-label="Find region" placeholder="Find a region…" value={query} onChange={e=>setQuery(e.target.value)}/>
+    <input type="search" aria-label="Find region or nation" placeholder="Find a region or nation…" value={query} onChange={e=>setQuery(e.target.value)}/>
+    {countries.map(n => <button className="btn small" key={'n'+n.id} onClick={() => { locate(n.capital ?? world!.owner.indexOf(n.id)); setQuery(''); }}>{n.name} · Nation</button>)}
     {matches.map(r=><button className="btn small" key={r.id} onClick={()=>{locate(r.id);setQuery('');}}>{r.name} · {r.continent}</button>)}
-    {query.trim() && !matches.length && <p>No region found.</p>}
+    {query.trim() && !matches.length && !countries.length && <p>No region or nation found.</p>}
   </div>;
   if (region === null || !world) return <>{search}<div className="quiet"><h3>Inspect a region</h3><p>Select a region on the map or search by name to see its borders and defences.</p></div></>;
   const r = map.regions[region];
@@ -251,7 +253,7 @@ export function RegionTab({ region, locate }: { region: number | null; locate: (
   const un = unit ? world.nations.find((n) => n.id === unit.nation) : null;
   return (
     <div>
-      {search}<h2 className="region-name">{r.name}</h2>
+      {search}<h2 className="region-name">{owner?.capital === region && "★ "}{r.name}</h2>
       <p className="region-meta">{r.type === 'sea' ? r.continent : `${r.continent}${r.culture ? `, ${cultureById(r.culture).name} lands` : ''}`}</p>
       <p style={{ fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{r.lore}</p>
       <table style={{ width: '100%', fontSize: '0.9rem', borderCollapse: 'collapse' }}>

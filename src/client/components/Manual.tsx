@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Art.tsx';
 import { OrderDiagram } from './Diagrams.tsx';
 import { CULTURES } from '../../shared/names.ts';
+import { objective } from '../../shared/campaign';
 import { useApp } from '../state.tsx';
 import { ERAS, eraById } from '../../shared/eras.ts';
 import { COMPLEXITY, HAZARD_LABELS, setupOf, SIZES } from '../../shared/setup.ts';
@@ -30,13 +31,16 @@ function WorldGuide() {
   const era = eraById(choice || setup.era);
   return <>
     {api.demo ? <p>The offline demo uses Terra and saves in this browser.</p> :
-      <p>Under Worlds, enter public Terra, join by code or create a private world. Hosts can share the code from Invite players. Anyone with the code can join, so share it privately.</p>}
+      <p>Under Worlds, enter public Terra, join by code or create a private world. Hosts can copy a code or invitation link under Invite players. Anyone with the code can join, so share it privately.</p>}
     {world && <p><b>{world.name}</b> · {eraById(setup.era).name} · {COMPLEXITY[setup.complexity].label} · {setup.map === 'terra' ? 'Terra' : SIZES[setup.size].label} · Hazards {HAZARD_LABELS[setup.hazards]}</p>}
     <p>Hosts choose Terra or a generated map. To recreate the geography, match the seed, size, land shape and sea level. Hosts also choose computer nations, hazards and the pace of play.</p>
     <p>Turns can run daily, every 12 hours or under host control. Admins can resolve early and decide whether all players sealing ends the turn. Unassigned units hold. Only your sealed status is public.</p>
     {world && <p><b>Current schedule</b> · {world.settings.manual ? 'Host-run' : world.settings.tickEveryMinutes ? `Every ${world.settings.tickEveryMinutes} minutes` : `Daily at ${String(world.settings.tickHourUtc).padStart(2, '0')}:${String(world.settings.tickMinuteUtc).padStart(2, '0')} UTC`}. {world.settings.autoResolve === false ? 'Sealing does not end the turn early.' : 'The turn also ends when all active players seal.'}</p>}
     <p>Simple uses two basic units. Standard adds convoys and any Standard units and rules for the era. Advanced includes the full roster and all era rules.</p>
     <p>Check Orders for two days’ warning of meteors, tornadoes, hurricanes, blizzards and tsunamis when hazards are on. Units starting in affected regions must hold on the event day and can still be attacked.</p>
+    <h4>Victory</h4>
+    {world && <p><b>{world.name}</b> · {objective(setup)}</p>}
+    <p>Sandbox has no end date. Domination requires 40% of all holdings. A coalition needs at least two active members and 60% together. Timed worlds compare holdings after 30, 60 or 100 days. Tied leaders share victory. The game checks scores after each resolution, including free cities in the total.</p>
     <h4>Compare eras</h4>
     <label>Era<select value={era.id} onChange={e => setChoice(e.target.value)}>
       {ERAS.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -176,6 +180,10 @@ export const CHAPTERS: Chapter[] = [
         <dt>After an order</dt><dd>Clicking a destination advances to an unordered unit. Dragging sets a move without advancing. Orders save automatically.</dd>
         <dt>Orders panel</dt><dd>Clear individual orders or use Hold the other units. Previews assume other nations hold. Check History for the actual result and replay.</dd>
       </dl>
+      <h4>Planning and reports</h4>
+      <p>In Region, search for a nation or region to fly there. Add a private pin to a selected region. A, D, R, E and ! mark attack, defence, a support request, expansion and danger. These reminders never send orders or messages.</p>
+      <p>Map layers can hide units, show political borders, ring unordered units in orange or show the last turn’s gains (+), losses (−) and other changes (↔). Return to Atlas for the full board.</p>
+      <p>In Orders, review the latest Daily report or repeat legal orders for units still in place. New orders are preserved. Use Z to undo. In Settings, switch on sound effects or dark mode.</p>
       <h4>Keyboard</h4>
       <div className="keys">
         <Key>N</Key><span>Cycle units, preferring those without orders. Shift+N goes back.</span>
@@ -214,6 +222,7 @@ export const CHAPTERS: Chapter[] = [
     body: () => (<>
       <p>A land region is yours when one of your units is standing in it at the end of the day. It stays yours after you leave, until someone else ends a day there.</p>
       <dl className="ctl">
+        <dt>Capital ★</dt><dd>Your starting city is symbolic. If it falls, select another owned holding in Region and choose Make capital. Your original home cities remain your muster sites. View former capitals and records on your nation page.</dd>
         <dt>Plain land</dt><dd>Empty regions are claimed by just walking in. They widen your borders but do not feed units.</dd>
         <dt>Holdings</dt><dd>Cities, marked with a ring. Holdings are what count: each one feeds one unit on Muster Day, and losing all of them ends your nation.</dd>
         <dt>Free cities</dt><dd>Holdings nobody owns. Each has a garrison of strength 1 that only holds and never gets help. A basic attacker needs support to win. A unit with an attack bonus may win alone.</dd>

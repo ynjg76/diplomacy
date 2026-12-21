@@ -52,7 +52,7 @@ export function Landing() {
   const play = useRef<HTMLAnchorElement>(null);
   const [docked,setDocked] = useState(false);
   const destination = me ? '#/play' : '#/signup';
-  const action = me?.nationId ? 'Resume game' : 'Found a nation';
+  const action = world?.outcome ? 'View results' : me?.nationId ? 'Resume game' : 'Found a nation';
   useReveal(lobby);
   useEffect(()=>{
     if (!play.current || !('IntersectionObserver' in window)) return;
@@ -92,13 +92,13 @@ export function Landing() {
         </div>
       </div>
       <section className="launch">
-        <div className="liveLine">{world && <i/>}{world?.name ?? 'Terra'} <span>Day {world?.day ?? '…'}</span></div>
+        <div className="liveLine">{world && <i/>}{world?.name ?? 'Terra'} <span>Day {world?.outcome?.day ?? world?.day ?? '…'}</span></div>
         <h1>Dominion</h1>
         <p>Rule a nation in a world of rival players. Make deals, send secret orders and watch every army move at once.</p>
         <a ref={play} className="launchPlay" href={destination}>{action}<ArrowRight/></a>
         {!api.demo && <a className="launchLink" href="#/worlds">Create or join a world<ChevronRight/></a>}
         <button className="launchLink" onClick={()=>document.querySelector('.training')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>Learn the orders<ChevronRight/></button>
-        {world && <div className="deadline">{world.settings.manual ? 'Host-run turns' : <>Next turn in <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</div>}
+        {world && <div className="deadline">{world.outcome ? 'Game finished' : world.settings.manual ? 'Host-run turns' : <>Next turn in <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</div>}
       </section>
     </div>
     <div className="dispatches">
@@ -119,7 +119,7 @@ export function Landing() {
         play.current?.focus({preventScroll:true});
         window.scrollTo({top:0,behavior:reducedMotion()?'instant':'smooth'});
       }}><ArrowUp size={19}/></button>
-      {world && <span>{world.settings.manual ? 'Host-run turns' : <>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</span>}
+      {world && <span>{world.outcome ? 'Game finished' : world.settings.manual ? 'Host-run turns' : <>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</span>}
       <a tabIndex={docked ? 0 : -1} href={destination}>{action}<ArrowRight size={18}/></a>
     </div>
   </main></>;

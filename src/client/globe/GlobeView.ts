@@ -9,7 +9,9 @@ import { latLonToVec, noisePerm } from '../../shared/rng.ts';
 import { paintBase } from './paint.ts';
 
 export interface Arrow { kind: 'move' | 'support' | 'convoy' | 'hold'; from: number; to: number; via?: number; color: string; failed?: boolean; faint?: boolean }
-export interface NationColor { id: number; color: string; name?: string; status?: string }
+export type Overlay = { layer: 'atlas' | 'political' | 'terrain' | 'holdings' | 'military';
+  pins: Record<number, string>; unordered: number[]; changes: { region: number; from: number; to: number }[] };
+export interface NationColor { capital?: number | null; id: number; color: string; name?: string; status?: string }
 
 const baseCache = new Map<string, { rgba: Uint8Array; dist: Float32Array }>();
 const S = 64; // state texture side: 4096 regions max
@@ -32,7 +34,7 @@ const frag = /* glsl */ `
   out highp vec4 fragColor;
   uniform sampler2D uId; uniform sampler2D uBase; uniform sampler2D uState; uniform sampler2D uHi; uniform sampler2D uInfo;
   uniform highp sampler2D uSeeds; uniform sampler2D uPerm; uniform sampler2D uDist;
-  uniform vec2 uSize; uniform vec3 uSun; uniform float uFlat; uniform float uTime; uniform float uDetail; uniform float uAnyHi;
+  uniform vec2 uSize; uniform vec3 uSun; uniform float uFlat; uniform float uTime; uniform float uDetail; uniform float uPolitical; uniform float uAnyHi;
   varying vec2 vUv; varying vec3 vNormalW; varying vec3 vPosW;
 
   const vec3 G[16] = vec3[16](vec3(1,1,0), vec3(-1,1,0), vec3(1,-1,0), vec3(-1,-1,0), vec3(1,0,1), vec3(-1,0,1), vec3(1,0,-1), vec3(-1,0,-1),
@@ -113,7 +115,7 @@ const frag = /* glsl */ `
       float g = vnoise(uv * uSize * 6.0) * 0.6 + vnoise(uv * uSize * 17.0) * 0.4;
       base *= 0.965 + 0.07 * g;
     }
-    vec3 col = base;
+    vec3 col = k1 == 1.0 && uPolitical > 0.5 ? vec3(0.92) : base;
     if (k1 == 0.0) {
       // shallow-water wash and contour lines echoing the coast, anti-aliased at any zoom
       float stretch = 1.0 / max(0.15, cos(lat));
@@ -284,7 +286,7 @@ export class GlobeView {
       uniforms: {
         uId: { value: idTex }, uBase: { value: baseTex }, uState: { value: this.stateTex }, uHi: { value: this.hiTex }, uInfo: { value: mk(info) },
         uSize: { value: new THREE.Vector2(W, H) }, uDist: { value: distTex }, uSeeds: { value: seedTex }, uPerm: { value: permTex }, uSun: { value: new THREE.Vector3(1, 0.3, 0.6) }, uFlat: { value: 0 }, uTime: { value: 0 },
-        uDetail: { value: 1 }, uAnyHi: { value: 0 },
+        uPolitical: { value: 0 }, uDetail: { value: 1 }, uAnyHi: { value: 0 },
       },
     });
     this.globe = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 96), this.mat);
@@ -343,6 +345,17 @@ export class GlobeView {
   /** The player's own nation, drawn with a bold frontier, marked tokens and a name pill. */
   mine = -1;
   setMine(id: number) { this.mine = id; if (this.lastWorld) this.setWorld(...this.lastWorld); }
+  private overlay?: Overlay;
+  setOverlay(overlay: Overlay) {
+    const changed = overlay.layer !== this.overlay?.layer;
+    this.overlay = overlay;
+    this.labelDirty = true;
+    if (!changed) return;
+    this.mat.uniforms.uPolitical.value = Number(overlay.layer === 'political');
+    this.markerGroup.visible = !['terrain','military'].includes(overlay.layer);
+    this.unitGroup.visible = !['terrain','holdings','political'].includes(overlay.layer);
+    if (this.lastWorld) this.setWorld(...this.lastWorld);
+  }
   private lastWorld: [number[], NationColor[], Unit[]] | null = null;
   private owner: number[] = [];
   private nations: NationColor[] = [];
@@ -352,7 +365,7 @@ export class GlobeView {
     this.colors = new Map(nations.map((n) => [n.id, n.color]));
     this.stateData.fill(0);
     owner.forEach((o, i) => {
-      if (o <= 0) return;
+      if (o <= 0 || this.overlay?.layer === 'terrain') return;
       const c = new THREE.Color(this.colors.get(o) || '#888888');
       this.stateData[i * 4] = c.r * 255; this.stateData[i * 4 + 1] = c.g * 255; this.stateData[i * 4 + 2] = c.b * 255; this.stateData[i * 4 + 3] = o === this.mine ? 200 : 255;
     });
@@ -676,12 +689,52 @@ export class GlobeView {
       this.drawLabels(dist);
     }
   };
+  private drawMarkers(ctx: CanvasRenderingContext2D) {
+    const point = (id: number) => {
+      const r = this.map.regions[id];
+      return r && this.project(this.posLL(r.lat, r.lon, 0.004));
+    };
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 13px system-ui';
+    function badge(x: number, y: number, color: string, text: string) {
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = 'white'; ctx.stroke();
+      ctx.fillStyle = 'white'; ctx.fillText(text, x, y);
+    }
+    for (const c of this.overlay?.changes ?? []) {
+      const p = point(c.region);
+      if (!p) continue;
+      const gain = c.to === this.mine, loss = c.from === this.mine;
+      badge(p.x, p.y + 16, gain ? '#007552' : loss ? '#bf3026' : '#475475', gain ? '+' : loss ? '−' : '↔');
+    }
+    for (const id of this.overlay?.unordered ?? []) {
+      const p = point(id);
+      if (!p) continue;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+      ctx.lineWidth = 5; ctx.strokeStyle = 'white'; ctx.stroke();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#d55c00'; ctx.stroke();
+    }
+    for (const n of this.nations) {
+      if (n.capital == null || this.overlay?.layer === 'terrain') continue;
+      const p = point(n.capital);
+      if (p) badge(p.x - 12, p.y - 12, '#815000', '★');
+    }
+    for (const [id, pin] of Object.entries(this.overlay?.pins ?? {})) {
+      const p = point(+id);
+      if (p) badge(p.x + 12, p.y - 12, '#2546c0', pin === 'Danger' ? '!' : pin[0]);
+    }
+    ctx.restore();
+  }
   private drawLabels(dist: number) {
     const ctx = this.labels.getContext('2d')!;
     const dpr = this.labels.width / Math.max(1, this.labels.clientWidth);
     ctx.resetTransform();
     ctx.clearRect(0, 0, this.labels.width, this.labels.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.drawMarkers(ctx);
     if (!this.showLabels) return;
     const level = this.flat ? (dist > 2.6 ? 0 : dist > 1.3 ? 1 : 2) : dist > 2.9 ? 0 : dist > 1.9 ? 1 : 2;
     const boxes: number[][] = [];
@@ -705,7 +758,7 @@ export class GlobeView {
       ctx.fillStyle = color; ctx.fillText(text, x, y);
     };
     // nation names over their lands; the player's own in a dark pill so it is found at a glance
-    if (level < 2) {
+    if (level < 2 && this.overlay?.layer !== 'terrain') {
       for (const [id, p, size] of this.nationCentres()) {
         const s = this.project(p);
         if (!s) continue;

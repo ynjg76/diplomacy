@@ -1,3 +1,4 @@
+import { sound } from './Campaign';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { Flag, Icon } from './Art.tsx';
@@ -17,8 +18,14 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
   const last = useRef(0);
   const nation = (id: number) => world?.nations.find((n) => n.id === id);
 
-  const loadChannels = () => api.call<Channel[]>('channels').then(setChannels).catch(() => {});
-  useEffect(() => { loadChannels(); const i = setInterval(loadChannels, 8000); return () => clearInterval(i); }, []);
+  const prevUnread = useRef<number | null>(null);
+  const loadChannels = () => api.call<Channel[]>('channels').then(list => {
+    const unread = list.filter(c => c.id !== current && ['dm','coalition'].includes(c.kind)).reduce((sum,c) => sum + c.unread, 0);
+    if (prevUnread.current !== null && unread > prevUnread.current) sound('message');
+    prevUnread.current = unread;
+    setChannels(list);
+  }).catch(() => {});
+  useEffect(() => { loadChannels(); const i = setInterval(loadChannels, 8000); return () => clearInterval(i); }, [current]);
   useEffect(() => {
     if (openDm === null) return;
     const id = `dm:${Math.min(myId, openDm)}-${Math.max(myId, openDm)}`;
@@ -31,6 +38,7 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
       try {
         const m = await api.call<Msg[]>('messages', { channel: current, after: last.current });
         if (!alive || !m.length) return;
+        if (last.current && m.some(x => x.from && x.from !== myId)) sound('message');
         last.current = m[m.length - 1].id;
         setMsgs((x) => [...x, ...m].slice(-200));
         setTimeout(() => box.current?.scrollTo({ top: box.current.scrollHeight }), 10);

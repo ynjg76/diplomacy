@@ -462,3 +462,49 @@ body .card {border-radius:16px;border:1px solid var(--rule);box-shadow:none}
 }
 
 .game .helpcard {max-height:calc(100% - 24px);overflow-y:auto}
+
+/* Daily report and campaign controls */
+.brief {width:min(440px,94vw);max-height:90dvh;margin:auto;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:18px;padding:clamp(16px,4vw,28px);box-shadow:var(--lift)}
+.brief::backdrop {background:#08112888}
+.brief h2 {margin:.5rem 0 1.25rem}
+.brief .btn {margin:4px 0}
+.recordGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));gap:8px;margin:12px 0}
+.recordGrid div {padding:12px 14px;border-radius:10px;background:var(--paper-2);color:var(--ink-2);font-size:13px}
+.recordGrid strong {display:block;color:var(--ink);font-size:1.55rem;line-height:1.4}
+.standings li {padding:12px 0;border-bottom:1px solid var(--rule)}
+.orderExtras,.notes {display:grid;gap:8px;margin-bottom:14px;color:var(--ink-2)}
+.orderExtras small {font-weight:700}
+.orderExtras>div {display:flex;gap:6px;flex-wrap:wrap}
+.notes:empty {display:none}
+.notes label,.layers label,.preferences label {margin:0}
+.notes details {max-height:180px;overflow:auto}
+.notes summary {cursor:pointer}
+.notes details button {width:100%;text-align:left;margin-top:4px}
+.game .menu {max-height:calc(100dvh - 68px);overflow:auto}
+.preferences,.layers {display:grid;gap:12px}
+.preferences {margin-top:12px}
+.preferences label,.layers label:has(input) {display:flex;align-items:center;gap:8px;cursor:pointer}
+.preferences input,.layers input {width:auto;margin:0}
+.layers p {margin:0;color:var(--ink-2)}
+.game .maptools button {flex-shrink:0}
+.setup .options select {min-width:0;max-width:100%}
+@media(max-width:700px) {
+ .page .infoGrid {grid-template-columns:1fr!important}
+ .page:has(.recordGrid)>div:first-child {flex-wrap:wrap}
+ .page:has(.recordGrid) h1 {overflow-wrap:anywhere}
+}
+:root.night {color-scheme:dark;--paper:#131a2b;--paper-2:#1c263c;--paper-3:#283753;--ink:#f2f5ff;--ink-2:#d0daed;--ink-3:#acbad3;--rule:#33415e;--rule-2:#516383;--sea:#97baff;--sea-2:#c0d3ff;--sea-wash:#253d69;--brass-2:#ffb976;--oxblood:#ff949e;--verdigris:#65dfb6}
+.night body,.night :is(.mast,.mast nav.expanded,.topbar,.railtabs,.commandbar,.tourcard,.maptools,.tooltip,.admin-panel,.helpcard,.banner,.daySummary,.tile,.eraRules li,.eraUnits li,.dayCycle li,.playDock,.mapLegend,.choices button,.setup .era,.setupfoot,.authcard .tabs button.on,.commandbar .seg button.on) {background:var(--paper);color:var(--ink);border-color:var(--rule)}
+.night body :is(input,select,textarea):not([type=checkbox],[type=radio],[type=color]),.night .game :is(.stagewrap,.ready.on,.forecast,.owarn),.night .found .stage,.night .verdict {background:var(--paper-2);color:var(--ink);border-color:var(--rule-2)}
+.night :is(.toast,.channels button.on,.lab-presets button.on,.pill.you,.maptools button.on,.mtabs button.on,.launchPlay,.btn.primary) {background:#244cca;color:white}
+.night .setup :is(.era,.choices button).on {background:var(--sea-wash);border-color:var(--sea)}
+.night .globe-host canvas:not(.globe-labels) {filter:brightness(.78)}
+.night .lobby :is(.launchPlay,.playDock a),.night .dayCycle li.on .ico {background:#244cca;color:white}
+@media(max-width:900px) {
+ .game .commandbar:not(.active) {width:auto}
+ .game .commandbar .what b {white-space:normal}
+ .game .commandbar:not(.active) .what {flex-basis:180px}
+ .game .daychip > span:first-child {display:inline}
+ .game .daychip {flex-direction:column;gap:0;line-height:1.15}
+ .game .daychip .t {font-size:12px}
+}

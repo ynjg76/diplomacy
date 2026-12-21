@@ -1,4 +1,7 @@
-import { Tags } from 'lucide-react';
+import { Layers, Tags } from 'lucide-react';
+import { Briefing, MapNotes, Preferences, sound } from '../components/Campaign';
+import { objective } from '../../shared/campaign';
+import type { Overlay } from '../globe/GlobeView';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
@@ -41,6 +44,11 @@ export function Play() {
   const [openDm, setOpenDm] = useState<number | null>(null);
   const [replay, setReplay] = useState<DayReport | null>(null);
   const [hideProt, setHideProt] = useState(() => !!prefs.get('ob-prot-seen'));
+  const [layers, setLayers] = useState(false);
+  const [layer, setLayer] = useState<Overlay['layer']>('atlas');
+  const [showMissing, setShowMissing] = useState(false);
+  const [changes, setChanges] = useState(false);
+  const [briefing, setBriefing] = useState(0);
   const [help, setHelp] = useState(false);
   const [manual, setManual] = useState(false);
   const [chapter, setChapterState] = useState(() => prefs.get('ob-manual-ch') || 'start');
@@ -65,7 +73,7 @@ export function Play() {
     if (me) loadMine();
   }, [me, loadMine]);
   // reload after each tick
-  useEffect(() => { if (world && loaded.current) { clearTimeout(saveTimer.current); setUndo([]); loadMine(); setSelected(null); setMode(null); } }, [world?.day]);
+  useEffect(() => { if (world && loaded.current) { setReplay(null); clearTimeout(saveTimer.current); setUndo([]); loadMine(); setSelected(null); setMode(null); } }, [world?.day]);
 
   const myId = my?.nation?.id ?? -1;
   const units = world?.units ?? [];
@@ -140,10 +148,19 @@ export function Play() {
     g.current.setHighlights(targets, replay ? null : selected, replay ? [] : my?.nation ? [] : []);
   }, [targets, selected, replay]);
 
+  useEffect(() => {
+    if (!g.current || !world || !my?.nation) return;
+    g.current.setOverlay({
+      layer: replay ? 'atlas' : layer, pins: replay ? {} : my.pins ?? {},
+      unordered: !replay && showMissing ? myUnits.filter(u => !orders.has(u.region)).map(u => u.region) : [],
+      changes: !replay && changes ? world.changes ?? [] : [],
+    });
+  }, [my, world, orders, myUnits, showMissing, changes, layer, replay]);
   // ---------- globe sync ----------
   useEffect(() => {
     if (!g.current || !world) return;
     if (replay) {
+      setLayers(false);
       g.current.setWorld(world.owner, world.nations, replay.after);
       g.current.animateFrom(replay.before);
       return;
@@ -223,12 +240,15 @@ export function Play() {
   // ---------- keyboard ----------
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && layers) { setLayers(false); return; }
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       const key = e.key.toLowerCase();
       if (key === '?' || (key === '/' && e.shiftKey)) { e.preventDefault(); setManual((m) => !m); return; }
       if (key === 'escape' && manual) { setManual(false); return; }
       if (manual || adminOpen) return;
+      if (key === 'escape' && menu) { setMenu(false); return; }
       if (key === 'escape' && help) { setHelp(false); return; }
       if (key === 'escape' && tour !== null) { endTour(); return; }
       if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
@@ -264,7 +284,7 @@ export function Play() {
     + (world?.settings.autoResolve === false ? '.' : ' or when all active players seal.');
   const toggleReady = async () => {
     if (!my?.nation) return;
-    if (!my.ready) clearTimeout(saveTimer.current);
+    if (!my.ready) { clearTimeout(saveTimer.current); sound("seal"); }
     try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. ' + timing); } catch (e: any) { toast(e.message); }
   };
   const resolveNow = async () => {
@@ -282,7 +302,9 @@ export function Play() {
       </div></div>
     );
   }
-  const n = my.nation;
+  const n = world.nations.find(x => x.id === my.nation?.id) ?? my.nation;
+  const locate = (r: number) => { setRegion(r); g.current?.flyTo(r, 2.4); };
+  const reusable = (my.repeat ?? []).filter(o => !orders.has(o.unit));
   const left_ms = world.nextTickAt - now;
   const missing = myUnits.filter((u) => !orders.has(u.region)).length;
   const hoverRegion = hover ? map.regions[hover.r] : null;
@@ -298,6 +320,8 @@ export function Play() {
 
   return (
     <div className={`game ${leftOpen ? '' : 'left-closed'} ${rightOpen ? '' : 'right-closed'} m-${mPanel}`}>
+      <Briefing id={n.id} founded={n.foundedDay} unread={my.unread ?? 0} request={briefing}
+        replay={r => { finish(); setReplay(r); setLeft('history'); setMPanel('left'); setLeftOpen(true); }} />
       <header className="topbar">
         {!api.demo && <a href="#/worlds" title="Switch worlds">Worlds<span className="hide-sm"> / {world.name}</span></a>}
         <a className="brand" href="#/" aria-label="Dominion home">Dominion</a>
@@ -321,6 +345,7 @@ export function Play() {
         {menu && (
           <div className="menu"><div className="card">
             <div className="eyebrow">Signed in as {me?.username}{me?.isAdmin ? ' · admin' : ''}</div>
+            <Preferences/>
             <hr className="rule" />
             <a href="#/chronicle">Chronicle</a> · <a href={`#/nation/${n.id}`}>My nation page</a> · <a href="#/rules">Rules</a>
             <hr className="rule" />
@@ -350,6 +375,18 @@ export function Play() {
           <button className="collapse" onClick={() => setLeftOpen(!leftOpen)} aria-label={leftOpen ? 'Collapse panel' : 'Open panel'}><Icon name={leftOpen ? 'chev-left' : 'chev-right'} size={16} /></button>
         </div>
         <div className="railbody">
+          {left === 'orders' && <div className="orderExtras">
+            <small>{objective(setup)}</small>
+            {world.lastDay >= n.foundedDay && <div>
+              <button className="btn small" onClick={() => setBriefing(x => x + 1)}>Daily report</button>
+              <button title="Fill empty slots with legal orders from the previous day" className="btn small" disabled={!reusable.length || !!replay} onClick={() => {
+                const next = new Map(orders);
+                for (const o of reusable) next.set(o.unit, o);
+                commit(next); finish();
+              }}>Repeat orders ({reusable.length})</button>
+            </div>}
+            {n.capital === null && <button className="btn small" onClick={() => setLeft('region')}>Choose a new capital</button>}
+          </div>}
           {left === 'orders' && <OrdersTab my={my} units={myUnits} orders={orders} selected={selected} world={world}
             onSelect={(r) => { setSelected(r); setMode('move'); setHelper(null); g.current?.flyTo(r); }}
             onHoldAll={() => { const m = new Map(orders); myUnits.forEach((u) => { if (!m.has(u.region)) m.set(u.region, { kind: 'hold', unit: u.region }); }); commit(m); }}
@@ -357,7 +394,10 @@ export function Play() {
             onStanding={async (s) => { try { const r: any = await api.call('setStanding', s); setMy({ ...my, standing: r }); } catch (e: any) { toast(e.message); } }} />}
           {left === 'nations' && <NationsTab myId={n.id} onMessage={(id) => { setOpenDm(id); setMPanel("right"); setRightOpen(true); }} onLocate={(r) => g.current?.flyTo(r, 2.4)} />}
           {left === 'history' && <HistoryTab myId={n.id} replay={replay} onReplay={(r) => { setReplay(r); finish(); }} />}
-          {left === 'region' && <RegionTab region={region} locate={r=>{setRegion(r); g.current?.flyTo(r,2.4);}} />}
+          {left === 'region' && <>
+            <MapNotes region={region} markers={my.pins ?? {}} id={n.id} locate={locate} update={pins => setMy(m => m?.nation ? { ...m, pins } : m)} />
+            <RegionTab region={region} locate={locate} />
+          </>}
         </div>
       </aside>
 
@@ -371,7 +411,7 @@ export function Play() {
           v.onDrag = (a, b) => handlers.current.onDrag(a, b);
           v.canDragFrom = (r) => !replay && unitAt.get(r)?.nation === myId;
           v.onHover = (r, x, y) => setHover(r === null ? null : { r, x, y });
-          const home = n.home[0];
+          const home = n.capital ?? n.home[0];
           if (home !== undefined) setTimeout(() => v.flyTo(home, 2.5), 50);
           v.setArrows([...orders.values()].map((o) => toArrow(o, INK, false)));
         }} />
@@ -407,9 +447,10 @@ export function Play() {
             prefs.set('ob-labels',labels?'0':'1');
             setLabels(!labels);
           }}><Tags size={18}/></button>
-          <button title="Back to my homeland" aria-label="Back to my homeland" onClick={() => n.home[0] !== undefined && g.current?.flyTo(n.home[0], 2.4)}><Icon name="home" /></button>
+          <button title="Back to my homeland" aria-label="Back to my homeland" onClick={() => g.current?.flyTo(n.capital ?? n.home[0], 2.4)}><Icon name="home" /></button>
           <span className="div" />
-          <button title="Map key and shortcuts" aria-label="Map key and shortcuts" className={help ? 'on' : ''} onClick={() => setHelp(!help)}><Icon name="info" /></button>
+          <button disabled={!!replay} title="Map layers" aria-label="Map layers" aria-expanded={layers} onClick={() => { setLayers(!layers); setHelp(false); }}><Layers size={18}/></button>
+          <button title="Map key and shortcuts"  aria-label="Map key and shortcuts" className={help ? 'on' : ''} onClick={() => { setLayers(false); setHelp(!help); }}><Icon name="info" /></button>
         </div>
         {tour !== null && !replay && (() => {
           const steps: [string, string][] = [
@@ -435,10 +476,22 @@ export function Play() {
           );
         })()}
         {manual && <ManualDrawer chapter={chapter} setChapter={setChapter} onClose={() => setManual(false)} onTour={() => { setManual(false); setTour(0); if (n.home[0] !== undefined) g.current?.flyTo(n.home[0], 2.5); }} />}
+        {layers && <div className="helpcard layers" role="dialog" aria-label="Map layers">
+          <label>Map view<select value={layer} onChange={e => setLayer(e.target.value as Overlay['layer'])}>
+            <option value="atlas">Atlas</option><option value="political">Political borders</option>
+            <option value="terrain">Terrain</option><option value="holdings">Holdings</option><option value="military">Military units</option>
+          </select></label>
+          <label><input type="checkbox" checked={showMissing} onChange={() => setShowMissing(!showMissing)}/> Highlight unordered units</label>
+          <label><input type="checkbox" checked={changes} onChange={() => setChanges(!changes)}/> Show border changes</label>
+          <p>Green + gained · Red − lost · Grey ↔ other changes</p>
+          <p>★ Capital · Add private pins in Region.</p>
+          <button className="btn small" onClick={() => setLayers(false)}>Done</button>
+        </div>}
         {help && (
           <div className="helpcard" role="dialog" aria-label="Map key and shortcuts">
             <h4>On the map</h4>
             <div className="keygrid">
+              <span>★</span><span>National capital</span>
               <svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke={INK} strokeWidth="1.6" /></svg><span>Holding (a city that counts for supply)</span>
               {roster(era, setup.complexity).map((u) => <Fragment key={u.id}><Icon name={u.icon} size={16} /><span><b>{u.name}</b>, {u.about.charAt(0).toLowerCase() + u.about.slice(1)}</span></Fragment>)}
               <svg width="16" height="16"><path d="M5 14V6l3-2 3 2v8z" fill="#c9ced3" stroke={INK} /></svg><span>Free city garrison</span>

@@ -1,3 +1,4 @@
+import { goals } from './campaign.ts';
 // How a world is set up when it is created: its era, map, size, complexity, hazards and pace.
 // Worlds without a setup (the shared world Terra, and worlds made before this existed) play as
 // Medieval, Standard, on Terra.
@@ -12,6 +13,8 @@ export type Pace = 'daily' | 'twice' | 'manual';
 export type ComputerNations = 'none' | 'few' | 'fill';
 
 export interface WorldSetup {
+  victory?: keyof typeof goals;
+  duration?: number;
   era: EraId; complexity: Complexity;
   /** terra = the shared hand-checked map; random = generated from seed, size, land and sea. */
   map: 'terra' | 'random'; seed: number; size: WorldSize; land: LandShape; sea: SeaLevel;
@@ -41,13 +44,15 @@ export const TERRA_SETUP: WorldSetup = {
 };
 export const DEFAULT_SETUP: WorldSetup = { ...TERRA_SETUP, map: 'random', seed: 1, size: 'regional' };
 
-const oneOf = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
+const oneOf = <T extends string | number>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
 /** Cleans a setup sent by a browser: anything unknown falls back to the default. */
 export function normalizeSetup(raw: any, randomSeed = () => Math.floor(Math.random() * 1e9)): WorldSetup {
   const r = raw && typeof raw === 'object' ? raw : {};
   const map = r.map === 'terra' ? 'terra' : 'random';
   const seed = Number.isInteger(r.seed) && r.seed > 0 && r.seed < 2 ** 31 ? r.seed : randomSeed();
   return {
+    victory: oneOf(r.victory, Object.keys(goals) as (keyof typeof goals)[], 'sandbox'),
+    duration: oneOf(r.duration, [30, 60, 100], 60),
     era: oneOf(r.era, ERAS.map((e) => e.id), DEFAULT_SETUP.era),
     complexity: oneOf(r.complexity, ['simple', 'standard', 'advanced'] as const, 'standard'),
     map,

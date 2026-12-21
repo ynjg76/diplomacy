@@ -1,3 +1,4 @@
+import { finish, pins, recordDay, type Pin, type Outcome, type Records } from './campaign.ts';
 // The whole game service: accounts, the shared world, orders, the daily tick, chat.
 // It works on one plain JSON database object so the same code runs on the Node server
 // (persisted to disk) and in the browser demo (persisted to localStorage).
@@ -38,6 +39,10 @@ export function forecast(map: GameMap, day: number, random = Math.random, gap: [
 
 export interface Flag { field: string; division: string; second: string; charge: string; chargeColor: string }
 export interface Nation {
+  capital?: number | null;
+  former?: number[];
+  records?: Records;
+  pins?: Record<number, Pin>;
   id: number; name: string; motto: string; color: string; flag: Flag; culture: string;
   owner: string | null; bot: boolean; foundedDay: number; status: 'active' | 'dormant' | 'fallen';
   protectedUntil: number; lastOrdersDay: number; home: number[];
@@ -48,6 +53,7 @@ export interface Coalition { id: number; name: string; color: string; founder: n
 export interface Standing { retreats: Record<number, number>; builds: { region: number; type: UnitType; kind?: string }[] }
 export interface Capture { region: number; from: number; to: number }
 export interface DayReport {
+  changes?: Capture[];
   day: number; resolvedAt: number; muster: boolean;
   before: Unit[]; after: Unit[];
   /** why: a plain-language reason a failed order failed (reports from before it was added lack it). */
@@ -60,6 +66,7 @@ export interface DayReport {
   impact?: { kind?: string; center: number; regions: number[]; destroyed: Unit[]; ruined: Capture[] };
 }
 export interface World {
+  outcome?: Outcome;
   day: number; nextTickAt: number; units: Unit[]; owner: number[]; nations: Nation[]; nextNationId: number;
 }
 export interface Db {
@@ -223,6 +230,8 @@ export class Game {
     return {
       day: this.w.day, nextTickAt: this.w.nextTickAt, now: this.deps.now(), muster: this.isMusterDay(),
       daysToMuster: (MUSTER_EVERY - (this.w.day % MUSTER_EVERY)) % MUSTER_EVERY,
+      outcome: this.w.outcome,
+      changes: last?.changes ?? [],
       name: this.db.worldName ?? "Terra",
       setup: this.setup,
       weather: this.db.weather && this.db.weather.day - this.w.day <= 2 ? this.db.weather : undefined, units: this.w.units, owner: this.w.owner, nations,
@@ -242,6 +251,7 @@ export class Game {
   publicNation(n: Nation) {
     return {
       id: n.id, name: n.name, motto: n.motto, color: n.color, flag: n.flag, culture: n.culture, bot: n.bot, status: n.status,
+      capital: this.capital(n),
       foundedDay: n.foundedDay, protectedUntil: n.protectedUntil, home: n.home,
       holdings: this.holdingsOf(n.id), units: this.w.units.filter((u) => u.nation === n.id).length,
       ownerName: n.owner ? this.db.users.find((u) => u.id === n.owner)?.username ?? null : null,
@@ -250,11 +260,40 @@ export class Game {
       sealed: !n.bot && n.status === 'active' && !!this.db.ready[n.id],
     };
   }
+  private capital(n: Nation) {
+    const city = n.capital === undefined ? n.home[0] : n.capital;
+    return city != null && this.w.owner[city] === n.id && n.status === 'active' ? city : null;
+  }
+  relocate(t: Caller, a: { region: number }) {
+    const n = this.requireNation(t);
+    if (this.capital(n) !== null) fail('Your capital is still standing.');
+    if (!Number.isInteger(a.region) || !this.map.regions[a.region]?.holding || this.w.owner[a.region] !== n.id) fail('Choose a holding you own.');
+    n.capital = a.region;
+    this.post('world', 0, n.name + ' establishes its capital in ' + this.map.regions[a.region].name + '.');
+    this.deps.save();
+    return a.region;
+  }
+  setPin(t: Caller, a: { region: number; pin: Pin | null }) {
+    const n = this.requireNation(t);
+    if (!Number.isInteger(a.region) || !this.map.regions[a.region] || (a.pin !== null && !pins.includes(a.pin))) fail('Invalid marker.');
+    const markers = n.pins ??= {};
+    if (a.pin === null) delete markers[a.region];
+    else markers[a.region] = a.pin;
+    this.deps.save();
+    return markers;
+  }
+  private records(n: Nation): Records {
+    if (n.records) return n.records;
+    const since = Math.max(n.foundedDay, this.db.reports[0]?.day ?? this.w.day);
+    const stats: Records = { since, peakLand: Math.max(3, this.w.owner.filter(o => o === n.id).length), army: 3, taken: 0, lost: 0, attacks: 0 };
+    for (const report of this.db.reports) if (report.day >= since) recordDay(stats, n.id, report);
+    return stats;
+  }
   nationPage(_t: Caller, a: { id: number }) {
     const n = this.nation(Number(a.id)) ?? fail('No such nation.');
     const history = this.db.reports.map((r) => ({ day: r.day, holdings: r.holdings[n!.id] ?? 0 }));
     const events = this.db.reports.flatMap((r) => r.captures.filter((c) => c.from === n!.id || c.to === n!.id).map((c) => ({ day: r.day, ...c }))).slice(-30);
-    return { nation: this.publicNation(n!), history, events, regions: this.w.owner.map((o, i) => (o === n!.id ? i : -1)).filter((i) => i >= 0) };
+    return { records: this.records(n!), former: n!.former ?? [], nation: this.publicNation(n!), history, events, regions: this.w.owner.map((o, i) => (o === n!.id ? i : -1)).filter((i) => i >= 0) };
   }
   reports(_t: Caller, a: { from?: number }) {
     const from = Number(a?.from ?? 0);
@@ -307,7 +346,7 @@ export class Game {
     const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : culture.pigment;
     const n: Nation = {
       id: this.w.nextNationId++, name, motto: String(a.motto || '').slice(0, 60), color, flag: sanitizeFlag(a.flag, color), culture: culture.id,
-      owner, bot, foundedDay: this.w.day, status: 'active', protectedUntil: this.w.day + PROTECTION_DAYS, lastOrdersDay: this.w.day, home: group,
+      capital: group[0], owner, bot, foundedDay: this.w.day, status: 'active', protectedUntil: this.w.day + PROTECTION_DAYS, lastOrdersDay: this.w.day, home: group,
     };
     this.w.nations.push(n);
     this.w.units = this.w.units.filter((u) => !group.includes(u.region));
@@ -334,8 +373,18 @@ export class Game {
       nation: this.publicNation(n), orders: this.db.orders[n.id] ?? [], ready: !!this.db.ready[n.id],
       standing: this.db.standing[n.id] ?? { retreats: {}, builds: [] }, protected: this.isProtected(n),
       musterBalance: holdings - myUnits.length,
+      pins: n.pins ?? {},
+      repeat: this.repeatable(n),
       unread: this.unread(u.id, n.id),
     };
+  }
+  private repeatable(n: Nation): Order[] {
+    const report = this.db.reports.at(-1);
+    if (!report || report.day !== this.w.day - 1) return [];
+    const ctx = this.ctx();
+    return report.results.filter(r => r.nation === n.id &&
+      !(r.order.kind === 'move' && r.success) && !report.dislodged.some(d => d.unit.region === r.order.unit) &&
+      !checkOrder(ctx, n.id, r.order)).map(r => r.order);
   }
   setOrders(t: Caller, a: { orders: Order[]; day?: number }) {
     if (a.day !== undefined && a.day !== this.w.day) fail("The day has changed. Review your new orders.");
@@ -401,9 +450,9 @@ export class Game {
     let changed = false;
     for (const room of this.db.rooms ?? []) {
       // only build a room's game (and its map) when its day is due
-      if (this.deps.now() >= room.db.world.nextTickAt && new Game(room.db, this.roomMap(room.db), this.deps).maybeTick()) changed = true;
+      if (!room.db.world.outcome && this.deps.now() >= room.db.world.nextTickAt && new Game(room.db, this.roomMap(room.db), this.deps).maybeTick()) changed = true;
     }
-    if (this.deps.now() >= this.w.nextTickAt) { this.tick(); return true; }
+    if (!this.w.outcome && this.deps.now() >= this.w.nextTickAt) { this.tick(); return true; }
     return changed;
   }
   resolveNow(t: Caller) {
@@ -425,6 +474,13 @@ export class Game {
 
   tick(): DayReport {
     const w = this.w, map = this.map, day = w.day;
+    if (w.outcome) fail('This world has finished.');
+    const previous = [...w.owner];
+    const playing = w.nations.filter(n => n.status === 'active');
+    for (const n of playing) {
+      n.records ??= this.records(n);
+      if (n.capital === undefined) n.capital = this.capital(n);
+    }
     const muster = this.isMusterDay(day);
     const before = w.units.map((u) => ({ ...u }));
     const nationName = (id: number) => (id === 0 ? 'free city' : this.nation(id)?.name ?? '?');
@@ -500,6 +556,17 @@ export class Game {
       }
     }
 
+    const announcements: string[] = [];
+    for (const n of playing) {
+      const city = n.capital;
+      if (city == null || w.owner[city] === n.id) continue;
+      (n.former ??= []).push(city);
+      n.capital = n.bot ? map.regions.find(r => r.holding && w.owner[r.id] === n.id)?.id ?? null : null;
+      if (!w.owner[city]) continue;
+      const news = nationName(w.owner[city]) + ' captured ' + map.regions[city].name + ', the capital of ' + n.name + '.';
+      announcements.push(news);
+      this.post('world', 0, news);
+    }
     // 6. falls, dormancy
     const headlines: string[] = [];
     for (const n of w.nations) {
@@ -574,16 +641,30 @@ export class Game {
 
     const holdings: Record<number, number> = {};
     for (const n of w.nations) if (n.status === 'active') holdings[n.id] = this.holdingsOf(n.id);
+    const changes: Capture[] = [];
+    w.owner.forEach((to, region) => {
+      if (to !== previous[region]) changes.push({ region, from: previous[region], to });
+    });
+    lines.unshift(...announcements);
+    w.outcome = finish(this.setup, day, map.regions.filter(r => r.holding).length, holdings, w.nations, this.db.coalitions);
+    if (w.outcome) lines.unshift(w.outcome.headline);
     const report: DayReport = {
+      changes,
       day, resolvedAt: this.deps.now(), muster, before, after: w.units.map((u) => ({ ...u })),
       results, dislodged: retreatOut, captures, built, disbanded, headlines: lines, holdings,
       ...(impact ? { impact } : {}),
     };
+    for (const n of playing) {
+      const stats = n.records!;
+      stats.peakLand = Math.max(stats.peakLand, w.owner.filter(o => o === n.id).length);
+      if (n.status !== 'active') stats.ended = day;
+      recordDay(stats, n.id, report);
+    }
     this.db.reports.push(report);
     if (this.db.reports.length > 120) this.db.reports.splice(0, this.db.reports.length - 120);
     w.day = day + 1;
     this.db.orders = {}; this.db.ready = {};
-    w.nextTickAt = nextTick(this.db.settings, this.deps.now() + 1000);
+    w.nextTickAt = w.outcome ? Number.MAX_SAFE_INTEGER : nextTick(this.db.settings, this.deps.now() + 1000);
     this.post('world', 0, `Day ${day} resolved. ${lines[0]}`);
     this.deps.save();
     return report;
@@ -734,15 +815,16 @@ export class Game {
   adminAdvance(t: Caller, a: { days?: number }) {
     this.requireAdmin(t);
     const days = Math.max(1, Math.min(30, Math.floor(Number(a.days) || 1)));
-    for (let i = 0; i < days; i++) this.tick();
-    return { day: this.w.day, resolved: days, headlines: this.db.reports.at(-1)?.headlines ?? [] };
+    let resolved = 0;
+    while (!this.w.outcome && resolved < days) { this.tick(); resolved++; }
+    return { day: this.w.day, resolved, headlines: this.db.reports.at(-1)?.headlines ?? [] };
   }
   /** Resolves days until today is Muster Day; with resolve, resolves the muster too. */
   adminToMuster(t: Caller, a: { resolve?: boolean }) {
     this.requireAdmin(t);
     let resolved = 0;
-    while (!this.isMusterDay() && resolved < MUSTER_EVERY) { this.tick(); resolved++; }
-    if (a.resolve) { this.tick(); resolved++; }
+    while (!this.w.outcome && !this.isMusterDay() && resolved < MUSTER_EVERY) { this.tick(); resolved++; }
+    if (a.resolve && !this.w.outcome) { this.tick(); resolved++; }
     return { day: this.w.day, resolved };
   }
   adminSetAutoResolve(t: Caller, a: { on: boolean }) {
@@ -827,7 +909,7 @@ export class Game {
   }
 
   // RPC whitelist
-  static readonly methods = ['signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'myState', 'setOrders', 'setReady', 'setStanding',
+  static readonly methods = ['setPin', 'relocate', 'signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'myState', 'setOrders', 'setReady', 'setStanding',
     'resolveNow', 'setTickSchedule', 'channels', 'messages', 'send', 'createCoalition', 'inviteToCoalition', 'joinCoalition', 'leaveCoalition', 'myInvites',
     'adminOverview', 'adminAdvance', 'adminToMuster', 'adminSetOpenTick', 'adminSetAutoResolve', 'adminSetProtection', 'adminPlaceUnit', 'adminRemoveUnit', 'adminSetOwner', 'adminSetAdmin'] as const;
   async call(method: string, token: Caller, args: any): Promise<any> {
@@ -867,7 +949,7 @@ export class Game {
       return rooms.flatMap(r => {
         const u = r.db.users.find(u => u.id === user.id);
         return u ? [{ id: r.id, name: r.name, invite: u.isAdmin ? r.invite : undefined,
-          day: r.db.world.day, members: r.db.users.length, setup: setupOf(r.db) }] : [];
+          outcome: r.db.world.outcome, day: r.db.world.outcome?.day ?? r.db.world.day, members: r.db.users.length, setup: setupOf(r.db) }] : [];
       });
     }
     if (args?.roomId && !['signup','login','logout'].includes(method)) {
@@ -882,6 +964,7 @@ export class Game {
     }
     if (!(Game.methods as readonly string[]).includes(method)) fail('Unknown action.');
     this.maybeTick();
+    if (this.w.outcome && !['me','world','nationPage','reports','chronicle','myState','channels','messages','send','myInvites','adminOverview','logout','login','signup'].includes(method)) fail('This world has finished.');
     return await (this as any)[method](token, args ?? {});
   }
 }

@@ -1,3 +1,4 @@
+import { Results } from './components/Campaign';
 import { Worlds } from './pages/Worlds';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,7 +7,7 @@ import './interface.css';
 import { makeApi, primeRaster, rasterFor, type Api } from './api.ts';
 import { generateMap, type GameMap } from '../shared/mapgen.ts';
 import { mapOptions, type WorldSetup } from '../shared/setup.ts';
-import { AppProvider, useApp, useRoute } from './state.tsx';
+import { AppProvider, prefs, useApp, useRoute } from './state.tsx';
 import { Landing } from './pages/Landing.tsx';
 import { Auth, ChooseName, ResetPassword } from './pages/Auth.tsx';
 import { Found } from './pages/Found.tsx';
@@ -16,14 +17,19 @@ import { ManualPage } from './components/Manual.tsx';
 import { TopNav } from './components/Nav.tsx';
 import { Compass } from './components/Art.tsx';
 
+document.documentElement.classList.toggle('night', prefs.get('dom-dark') === '1');
 function Router() {
   const [route] = useRoute();
-  const { me } = useApp();
+  const { me, world } = useApp();
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
   if (route.startsWith('/reset')) return <ResetPassword />;
   // signed in through Supabase but no ruler's name yet: ask for it before anything that needs one
   if (me?.needsName && (route.startsWith('/name') || route.startsWith('/play') || route.startsWith('/found') || route.startsWith('/login') || route.startsWith('/signup'))) return <ChooseName />;
   if (route.startsWith('/worlds')) return me?.needsName ? <ChooseName/> : <Worlds/>;
+  if (route.startsWith('/play') || route.startsWith('/found')) {
+    if (!world) return <div className="loader">Loading world…</div>;
+    if (world.outcome) return <Results world={world}/>;
+  }
   if (route.startsWith('/play')) return <Play />;
   if (route.startsWith('/login')) return <Auth mode="login" />;
   if (route.startsWith('/signup')) return <Auth mode="signup" />;

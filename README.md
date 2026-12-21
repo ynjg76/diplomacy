@@ -160,3 +160,11 @@ src/client/   main.tsx, state.tsx, api.ts, supa.ts (Supabase Auth), demo.ts (in-
               globe/ (three.js globe + painted texture), pages/, components/
 test/         engine tests
 ```
+
+### Campaign features
+
+Private games default to Sandbox. Hosts can choose Domination (40% of all holdings), Coalition (60% with at least two active members), or a timed finish after 30, 60 or 100 days. Resolution includes free holdings in the denominator and allows shared victories. Completed games retain their results and history.
+
+The first home city is the symbolic capital. After capture, choose another owned holding in Region. Relocation never changes muster sites. Region also searches nations and stores private planning pins for your nation. Map layers show political borders, terrain, holdings, military units, unassigned units and changes since the last turn.
+
+Orders opens the latest daily report and can repeat legal orders for units that stayed in place. Nation records persist across history pruning. Older saves use available reports for counts and start measuring peak territory from the current borders. Sound and dark mode are per-browser preferences in Settings.
