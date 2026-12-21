@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
 import { Flag, Icon } from '../components/Art.tsx';
+import { UnitToken } from '../components/Piece.tsx';
 import { Chat } from '../components/Chat.tsx';
 import { AdminPanel } from '../components/AdminPanel.tsx';
 import { ManualDrawer } from '../components/Manual.tsx';
@@ -12,12 +13,19 @@ import { OrdersTab, NationsTab, HistoryTab, RegionTab } from '../components/Pane
 import type { GlobeView, Arrow } from '../globe/GlobeView.ts';
 import type { Order, Unit } from '../../shared/engine.ts';
 import type { DayReport } from '../../shared/game.ts';
-import { moveTargets, supportReach, convoyTargets, describeOrder } from '../../shared/rules.ts';
+import { carriable, describeOrder, landings, moveTargets, supportable, supportInto } from '../../shared/rules.ts';
 import { rulesFor, setupOf } from '../../shared/setup.ts';
-import { eraById, roster, specOf } from '../../shared/eras.ts';
+import { basicUnit, eraById, roster, specOf } from '../../shared/eras.ts';
 
 type Mode = 'move' | 'support' | 'convoy' | null;
 const INK = '#16202b';
+/** One colour per order, the same on the map's arrows, the order buttons and the order list. */
+const ORDER_COLOR: Record<Order['kind'], string> = { move: '#b8452f', support: '#3b7d5b', convoy: '#24549c', hold: '#f3d98f' };
+/** Where units really went that day: successful moves and retreats. */
+const movesOf = (r: DayReport) => [
+  ...r.results.flatMap((x) => (x.order.kind === 'move' && x.success ? [{ from: x.order.unit, to: x.order.to }] : [])),
+  ...r.dislodged.flatMap((d) => (d.to === null ? [] : [{ from: d.unit.region, to: d.to }])),
+];
 
 export function Play() {
   const { api, map, me, world, refreshWorld, refreshMe, toast } = useApp();
@@ -114,37 +122,17 @@ export function Play() {
   const finish = () => { if (selected !== null) lastSel.current = selected; setSelected(null); setMode(null); setHelper(null); };
 
   // ---------- highlights ----------
-  /** Seas joined to the selected fleet's sea through other fleets: a convoy can run along all of them. */
-  const fleetChain = useMemo(() => {
-    if (!sel || sel.type !== 'fleet' || map.regions[sel.region].type !== 'sea') return [] as number[];
-    const fleetSeas = new Set(units.filter((u) => u.type === 'fleet' && map.regions[u.region].type === 'sea').map((u) => u.region));
-    const seen = new Set([sel.region]); const q = [sel.region];
-    while (q.length) { const s = q.shift()!; for (const n of map.regions[s].adj) if (fleetSeas.has(n) && !seen.has(n)) { seen.add(n); q.push(n); } }
-    return [...seen];
-  }, [sel, units, map]);
   const targets = useMemo(() => {
     if (!sel || !mode) return [] as number[];
     if (mode === 'move') return moveTargets(map, sel, units, rules);
-    if (mode === 'support') {
-      const reach = supportReach(map, sel, rules);
-      if (helper === null) return units.filter((u) => u.region !== sel.region && u.nation !== 0 && (reach.includes(u.region) || moveTargets(map, u, units, rules).some((t) => reach.includes(t)))).map((u) => u.region);
-      const hu = unitAt.get(helper);
-      if (!hu) return [];
-      return [...(reach.includes(helper) ? [helper] : []), ...moveTargets(map, hu, units, rules).filter((t) => reach.includes(t))];
-    }
-    if (mode === 'convoy') {
-      // only legions on the shores of the waters this fleet's chain covers, and only landings along them
-      const shore = new Set(fleetChain.flatMap((s) => map.regions[s].adj));
-      if (helper === null) return units.filter((u) => u.type === 'legion' && u.nation !== 0 && shore.has(u.region) && convoyTargets(map, u, units, rules).some((t) => shore.has(t))).map((u) => u.region);
-      const hu = unitAt.get(helper);
-      return hu ? convoyTargets(map, hu, units, rules).filter((t) => shore.has(t)) : [];
-    }
-    return [];
-  }, [sel, mode, helper, units, map, fleetChain, rules]);
+    const hu = helper === null ? null : unitAt.get(helper);
+    if (mode === 'support') return hu ? supportInto(map, sel, hu, units, rules) : supportable(map, sel, units, rules);
+    return hu ? landings(map, sel, hu, units, rules) : carriable(map, sel, units, rules);
+  }, [sel, mode, helper, units, unitAt, map, rules]);
 
   useEffect(() => {
     if (!g.current) return;
-    g.current.setHighlights(targets, replay ? null : selected, replay ? [] : my?.nation ? [] : []);
+    g.current.setHighlights(targets, replay ? null : selected);
   }, [targets, selected, replay]);
 
   useEffect(() => {
@@ -161,7 +149,7 @@ export function Play() {
     if (replay) {
       setLayers(false);
       g.current.setWorld(world.owner, world.nations, replay.after);
-      g.current.animateFrom(replay.before);
+      g.current.animateFrom(replay.before, movesOf(replay));
       return;
     }
     g.current.setWorld(world.owner, world.nations, world.units);
@@ -172,15 +160,15 @@ export function Play() {
     if (replay) {
       arrows = replay.results.filter((r) => r.order.kind !== 'hold' && r.nation > 0).map((r) => toArrow(r.order, nation(r.nation)?.color ?? INK, !r.success));
     } else {
-      arrows = [...orders.values()].map((o) => toArrow(o, INK, false));
+      arrows = [...orders.values()].map((o) => toArrow(o, ORDER_COLOR[o.kind], false));
       // the order being edited is drawn as a preview, following the cursor over legal targets
       const hr = hoverR !== null && targets.includes(hoverR) ? hoverR : null;
-      const accent = '#2c5a78';
+      const accent = ORDER_COLOR[mode ?? 'move'];
       const pv: Arrow[] = [];
       if (sel && mode === 'move' && hr !== null) pv.push({ kind: 'move', from: sel.region, to: hr, color: accent });
       if (sel && mode === 'support' && helper === null && hr !== null) pv.push({ kind: 'support', from: sel.region, to: hr, color: accent, faint: true });
       if (sel && mode === 'support' && helper !== null) {
-        if (hr !== null && hr !== helper) pv.push({ kind: 'move', from: helper, to: hr, color: accent, faint: true }, { kind: 'support', from: sel.region, to: hr, via: helper, color: accent });
+        if (hr !== null && hr !== helper) pv.push({ kind: 'move', from: helper, to: hr, color: ORDER_COLOR.move, faint: true }, { kind: 'support', from: sel.region, to: hr, via: helper, color: accent });
         else pv.push({ kind: 'support', from: sel.region, to: helper, color: accent, faint: hr === null });
       }
       if (sel && mode === 'convoy' && helper !== null && hr !== null) pv.push({ kind: 'convoy', from: helper, to: hr, color: accent });
@@ -215,9 +203,9 @@ export function Play() {
       // in the middle of a two-click order, a wrong click explains itself instead of dropping the order
       if ((mode === 'support' || mode === 'convoy') && r !== sel.region) {
         if (mode === 'convoy' && helper === null) toast(u?.type === 'legion' ? 'This ship cannot carry that unit. Choose a highlighted coastal unit.' : 'Choose a highlighted coastal unit.');
-        else if (mode === 'convoy') toast('Click a glowing coast to land on. Press Esc to cancel.');
+        else if (mode === 'convoy') toast('Click a yellow coast to land on. Press Esc to cancel.');
         else if (helper === null) toast(u ? 'Your unit cannot reach anywhere that unit could go.' : 'Click a unit to support: yours or another nation’s.');
-        else toast('Click a glowing region. Press Esc to cancel.');
+        else toast('Click a yellow region. Press Esc to cancel.');
         return;
       }
     }
@@ -233,8 +221,9 @@ export function Play() {
     else toast('That unit cannot reach there.');
   };
   // handlers read latest state through a ref
-  const handlers = useRef({ onRegionClick, onDrag });
-  handlers.current = { onRegionClick, onDrag };
+  const canDrag = (r: number) => !replay && unitAt.get(r)?.nation === myId;
+  const handlers = useRef({ onRegionClick, onDrag, canDrag });
+  handlers.current = { onRegionClick, onDrag, canDrag };
 
   // ---------- keyboard ----------
   useEffect(() => {
@@ -333,7 +322,7 @@ export function Play() {
         <div className="sep hide-sm" />
         <a className="who" href={`#/nation/${n.id}`} aria-label={`View ${n.name}`} title={my.protected ? `Protected from other players until day ${n.protectedUntil}` : undefined}>
           <Flag flag={n.flag} width={36} />
-          <span className="hide-sm"><b>{n.name}</b><small>{n.holdings} holdings · {n.units} units{my.protected ? ' · protected' : ''}</small></span>
+          <span className="hide-sm"><b>{n.name}</b><small>{n.holdings} holdings, {n.units} units{my.protected ? ', protected' : ''}</small></span>
         </a>
         <div className="grow" />
         <div className={`daychip ${left_ms < 3600000 ? 'urgent' : ''}`} title={world.daysToMuster === 0 ? 'Muster day: build or disband after this tick' : `Muster in ${world.daysToMuster} days`}>
@@ -344,7 +333,7 @@ export function Play() {
           <Icon name="book" size={16} /><span className="hide-sm">Game manual</span>
         </button>
         <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} data-incomplete={!!missing && !my.ready} onClick={toggleReady} title={my.ready ? "Unseal orders (Space)" : "Seal orders (Space). Unassigned units hold."}>
-          <span className="seal">{my.ready ? <Check size={16}/> : <LockKeyhole size={16}/>}</span>{my.ready ? 'Orders sealed' : missing ? `Seal · ${missing} hold` : 'Seal my orders'}
+          <span className="seal">{my.ready ? <Check size={16}/> : <LockKeyhole size={16}/>}</span>{my.ready ? 'Orders sealed' : missing ? `Seal, ${missing} hold` : 'Seal my orders'}
         </button>
         <button className="btn small ghost settings" onClick={() => setMenu(!menu)} aria-label="Settings" aria-expanded={menu}><Icon name="gear" /></button>
         {menu && (
@@ -409,17 +398,18 @@ export function Play() {
         <GlobeHost onReady={(v) => {
           v.setLabels(labels);
           g.current = v;
+          v.setEra(era.id);
           v.setMine(n.id);
           v.setWorld(world.owner, world.nations, world.units);
-          v.onClick = (r) => handlers.current.onRegionClick(r);
+          v.onClick = (r) => { v.ping(r); handlers.current.onRegionClick(r); };
           v.onDrag = (a, b) => handlers.current.onDrag(a, b);
-          v.canDragFrom = (r) => !replay && unitAt.get(r)?.nation === myId;
+          v.canDragFrom = (r) => handlers.current.canDrag(r);
           v.onHover = (r, x, y) => setHover(r === null ? null : { r, x, y });
           const home = n.capital ?? n.home[0];
           if (home !== undefined) setTimeout(() => v.flyTo(home, 2.5), 50);
-          v.setArrows([...orders.values()].map((o) => toArrow(o, INK, false)));
+          v.setArrows([...orders.values()].map((o) => toArrow(o, ORDER_COLOR[o.kind], false)));
         }} />
-        {replay && <div className="banner">Replay of day {replay.day} · <button className="btn small" onClick={() => g.current?.animateFrom(replay.before)}>Play again</button> <button className="btn small ghost" onClick={() => setReplay(null)}>Back to today</button></div>}
+        {replay && <div className="banner">Replay of day {replay.day} · <button className="btn small" onClick={() => g.current?.animateFrom(replay.before, movesOf(replay))}>Play again</button> <button className="btn small ghost" onClick={() => setReplay(null)}>Back to today</button></div>}
         {!replay && my.protected && !sel && !hideProt && tour === null && (
           <div className="banner">Free cities are fair game. Direct attacks between you and other nations are blocked until day {n.protectedUntil}.
             <button className="x" aria-label="Dismiss" onClick={() => { prefs.set('ob-prot-seen', String(n.protectedUntil)); setHideProt(true); }}><Icon name="x" size={14} /></button>
@@ -438,7 +428,7 @@ export function Play() {
                 hoverUnit.nation === myId ? 'Your unit must leave for this move to succeed.' :
                 'A lone attack ties a basic defence. Add support to beat a holding unit.'}
             </div>}
-            {hoverUnit && <div className="tt-unit"><Icon name={hoverUnit.nation === 0 ? 'holding' : specOf(era, hoverUnit).icon} size={14} />{hoverUnit.nation === 0 ? 'Garrison' : `${specOf(era, hoverUnit).name}${hoverUnit.held && rules?.holdBonus?.(hoverUnit) ? ' (dug in)' : ''} of ${hoverUnit.nation === n.id ? 'yours' : nation(hoverUnit.nation)?.name}`}</div>}
+            {hoverUnit && <div className="tt-unit">{hoverUnit.nation === 0 ? <Icon name="holding" size={14} /> : <UnitToken era={era.id} unit={specOf(era, hoverUnit)} color={nation(hoverUnit.nation)?.color} size={30} />}{hoverUnit.nation === 0 ? 'Garrison' : `${specOf(era, hoverUnit).name}${hoverUnit.held && rules?.holdBonus?.(hoverUnit) ? ' (dug in)' : ''} of ${hoverUnit.nation === n.id ? 'yours' : nation(hoverUnit.nation)?.name}`}</div>}
           </div>
         )}
         <div className="maptools" role="toolbar" aria-label="Map">
@@ -458,7 +448,7 @@ export function Play() {
         </div>
         {tour !== null && !replay && (() => {
           const steps: [string, string][] = [
-            [`This is ${n.name}`, 'Your units wear a gold ring and your borders glow. Hover any region to see who owns it. The house button on the right always brings you back here.'],
+            [`This is ${n.name}`, 'Your units wear a gold ring and your borders have a bright inner edge. Hover any region to see who owns it. The house button on the right always brings you back here.'],
             ['Give each unit an order', 'Select a unit on the map or in Orders. Pick a highlighted region or use Choose destination. The order bar shows the actions available to that unit.'],
             ['Take a free city', 'Free cities have one guard. Move one unit in and have a second unit support that move. Two beats one, and the city is yours.'],
             ['Seal your orders', `Press Seal at the top. Units without orders hold. ${timing}`],
@@ -497,7 +487,7 @@ export function Play() {
             <div className="keygrid">
               <span>★</span><span>National capital</span>
               <svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke={INK} strokeWidth="1.6" /></svg><span>Holding (a city that counts for supply)</span>
-              {roster(era, setup.complexity).map((u) => <Fragment key={u.id}><Icon name={u.icon} size={16} /><span><b>{u.name}</b>, {u.about.charAt(0).toLowerCase() + u.about.slice(1)}</span></Fragment>)}
+              {roster(era, setup.complexity).map((u) => <Fragment key={u.id}><UnitToken era={era.id} unit={u} color={n.color} size={30} /><span><b>{u.name}</b>, {u.about.charAt(0).toLowerCase() + u.about.slice(1)}</span></Fragment>)}
               <svg width="16" height="16"><path d="M5 14V6l3-2 3 2v8z" fill="#c9ced3" stroke={INK} /></svg><span>Free city garrison</span>
             </div>
             <h4>Shortcuts</h4>
@@ -518,7 +508,7 @@ export function Play() {
             {sel ? (
               <>
                 <div className="what">
-                  <span className="unitbadge" style={{ ['--nc' as any]: n.color }}><Icon name={specOf(era, sel).icon} size={18} /></span>
+                  <UnitToken key={sel.region} era={era.id} unit={specOf(era, sel)} color={n.color} size={48} />
                   <span>
                     <b title={specOf(era, sel).about}>{specOf(era, sel).name} in {map.regions[sel.region].name}</b>
                     <small>
@@ -543,7 +533,7 @@ export function Play() {
                     ['support', 'Support', 'S', () => { setMode('support'); setHelper(null); }],
                     ...(rules?.convoys !== false && sel.type === 'fleet' && map.regions[sel.region].type === 'sea' ? [['convoy', 'Convoy', 'C', () => { setMode('convoy'); setHelper(null); }]] : []),
                   ] as [string, string, string, () => void][]).map(([k, label, key, fn]) => (
-                    <button key={k} className={mode === k ? 'on' : ''} onClick={fn} title={`${label} (${key})`} aria-pressed={mode === k}>
+                    <button key={k} className={`ord-${k} ${mode === k ? 'on' : ''}`} onClick={fn} title={`${label} (${key})`} aria-pressed={mode === k}>
                       <Icon name={k} size={16} />{label}<span className="kbd">{key}</span>
                     </button>
                   ))}
@@ -553,10 +543,10 @@ export function Play() {
             ) : (
               <>
                 <div className="what">
-                  <span className="unitbadge idle"><Icon name={missing ? 'legion' : 'seal'} size={18} /></span>
+                  {missing ? <UnitToken era={era.id} unit={basicUnit(era, 'legion')} color={n.color} size={44} /> : <span className="unitbadge idle"><Icon name="seal" size={22} /></span>}
                   <span>
                     <b>{missing ? `${missing} of ${myUnits.length} units still need orders` : myUnits.length ? 'Every unit has an order' : 'No units on the board'}</b>
-                    <small>{lastSet && Date.now() - lastSet.at < 6000 ? `Order set: ${lastSet.text}.` : missing ? 'Click one of your units on the map, or press N to start with the first.' : my.ready ? 'Your orders are sealed. You can change them until the turn ends.' : 'Seal your orders when you are happy with them.'}</small>
+                    <small>{lastSet && Date.now() - lastSet.at < 6000 ? `Order set: ${lastSet.text}.` : missing ? 'Pick one of your units on the map, or go through them in order.' : my.ready ? 'Your orders are sealed. You can change them until the turn ends.' : 'Seal your orders when you are happy with them.'}</small>
                   </span>
                 </div>
                 {missing > 0 && <button className="btn small primary" onClick={() => { const u = myUnits.find((x) => !orders.has(x.region)); if (u) { setSelected(u.region); setMode('move'); setHelper(null); g.current?.flyTo(u.region); } }}>Give orders</button>}

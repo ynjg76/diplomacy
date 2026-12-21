@@ -1,6 +1,6 @@
 # Dominion interface
 
-The map carries the colour and detail of a printed atlas. Warm paper margins, dark ink and fine rules keep the surrounding controls legible against forests, coasts and national borders.
+The globe carries the colour. The interface around it stays quiet: white paper, one pale sea tint, ink and cobalt, with flat fills and thin outlines. No gradients, glows, blurred shadows or tinted glass.
 
 ## Hierarchy
 
@@ -11,11 +11,23 @@ The map carries the colour and detail of a printed atlas. Warm paper margins, da
 
 ## Visual language
 
-Use Fraunces for the masthead and section titles, Manrope for controls and body text, and IBM Plex Mono for clocks, counts and shortcuts. Use the castle pennant in the masthead, loading screen and favicon. Leave the globe unframed and keep its original palette and labels. Only the lobby backdrop carries contours traced from Terra’s land regions.
+**One rule for controls.** Buttons have a flat face, a thin outline and a 2px bottom edge, and go down onto it when pressed. Everything else lies flat. Don't give a panel, a card or a label an edge.
 
-The default Field Atlas palette lives in `src/client/styles.css`. Use warm white paper (`--paper`) and deep green ink (`--ink`), forest green (`--sea`) for primary actions and pale green (`--sea-wash`) for selections. Rust (`--rust`) marks active tabs, focus and the clock. The optional night theme preserves terrain and flag colours. Pair colour with text. Use fine rules, keep corners small and reserve shadows for elements floating over the map.
+**Few colours, each with one job.** Tokens live in `src/client/styles.css`; the look lives in `src/client/terra.css`, which loads last.
 
-Use text labels for navigation and flat symbols for units and orders. Keep backgrounds plain. Use Lucide for utility actions and the Radix tabs component for the lesson selector. The globe displays actual game data. The lobby can project the same terrain raster onto a canvas when WebGL is unavailable. Pause rendering offscreen and respect reduced motion.
+- Ink `#16202b` for text, slate `#40505e` for outlines, white for paper, pale sea tints `#d3e6ec` and `#f0f5f7` for the page around the globe and alternate sections.
+- Cobalt `#24549c` is the primary action, the active order and progress. Yellow `#f3d98f` means picked, here or on the map. Red `#b23f2c` seals orders, destroys something or warns.
+- Arrows on the map and the small marks in the order list keep one muted colour per order: move `#b8452f`, support `#3b7d5b`, convoy `#24549c`, hold `#f3d98f`. Don't use them elsewhere.
+- Nation colours appear only on flags, tokens and the map. Units shown outside a game are cobalt.
+- The night theme is deep water navy. Always pair colour with text.
+
+**Type.** Gabarito for headings, buttons and numbers; Sofia Sans for text. No monospace, no capitals for labels and no eyebrow above every heading.
+
+**Units.** Every unit of every era has its own drawing in `src/client/unitart.ts`, shared by the globe, the order list, the lobby and the manual. The outline says where a unit moves: square on land, circle at sea, hexagon in the air. The field is the nation's colour, and a gold rim marks your own. A test fails if a unit has no drawing or shares one.
+
+**Motion.** A press goes down in 35 ms and returns in 160 ms without bouncing. A click on the map opens one thin ring. Pages appear at once, panels fade in under 250 ms, and the lessons and replays move units because that is what they explain. Nothing else moves by itself except the slowly turning lobby globe, which can be paused. Don't add bounces, hops, stamps or hover lifts. Respect reduced motion.
+
+Use Lucide for utility actions and Radix tabs for the lesson selector. The lobby can project the terrain onto a canvas when WebGL is unavailable. Pause rendering offscreen.
 
 ## Review
 

@@ -5,7 +5,7 @@ import { Dices } from 'lucide-react';
 import { ERAS, eraById, activeRules, inPlay, type Complexity, type Tier } from '../../shared/eras.ts';
 import { BOT_LABELS, COMPLEXITY, DEFAULT_SETUP, HAZARD_LABELS, LAND_LABELS, PACE_LABELS, SEA_LABELS, SIZES, mapOptions, type WorldSetup } from '../../shared/setup.ts';
 import { generateMap, LAND_SHAPES, RASTER_H, RASTER_W, SEA_LEVELS, type GameMap } from '../../shared/mapgen.ts';
-import { Icon } from './Art.tsx';
+import { UnitToken } from './Piece.tsx';
 import { useApp } from '../state.tsx';
 import { rasterFor } from '../api.ts';
 
@@ -18,14 +18,14 @@ export function EraBriefing({ era: id, complexity }: { era: string; complexity?:
   const live = (t: Tier) => !complexity || inPlay(t, complexity);
   return (
     <div className="briefing">
-      <p className="eyebrow">{era.years} · {era.wars}</p>
+      <p className="eyebrow">{era.years}. {era.wars}</p>
       <h3>Weaponry</h3>
       <p>{era.weaponry}</p>
       <h3>Units</h3>
       <ul className="unitlist">
         {era.units.map((u) => (
           <li key={u.id} className={live(u.tier) ? '' : 'off'}>
-            <Icon name={u.icon} size={18} />
+            <UnitToken era={era.id} unit={u} size={44} />
             <span><b>{u.name}</b> {u.about}<small>{TIER_LABEL[u.tier]}</small></span>
           </li>
         ))}
@@ -42,8 +42,9 @@ export function EraBriefing({ era: id, complexity }: { era: string; complexity?:
 }
 
 const TERRAIN: Record<string, string> = {
-  plains: '#e4dcc3', steppe: '#e6d9b4', desert: '#eedfb8', forest: '#cbd7b5', jungle: '#bfd2a8', hills: '#d9cdb0',
-  mountains: '#c9bea6', tundra: '#e2e3dc', marsh: '#cfd8bd', shallows: '#d5e1fa', deep: '#c3d3f4', ice: '#f5f7fb',
+  // the globe's own colours (globe/paint.ts)
+  plains: '#d0e3b7', steppe: '#dbd6b0', desert: '#f0d797', forest: '#7dbe8c', jungle: '#5b977d', hills: '#bec797',
+  mountains: '#ada9a1', tundra: '#cecbb8', marsh: '#a8ae86', shallows: '#6fc4e2', deep: '#2a62b4', ice: '#f3f7f7',
 };
 /** Paints a flat (equirectangular) picture of a map onto a canvas. */
 export function paint(canvas: HTMLCanvasElement, map: GameMap, raster: Uint16Array) {
@@ -51,7 +52,7 @@ export function paint(canvas: HTMLCanvasElement, map: GameMap, raster: Uint16Arr
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(w, h);
   const rgb = (hex: string) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-  const cols = map.regions.map((r) => rgb(TERRAIN[r.terrain] ?? '#e4dcc3'));
+  const cols = map.regions.map((r) => rgb(TERRAIN[r.terrain] ?? '#d0e3b7'));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const px = Math.floor(x * sx), py = Math.floor(y * sy);
     const id = raster[py * RASTER_W + px];
@@ -60,7 +61,7 @@ export function paint(canvas: HTMLCanvasElement, map: GameMap, raster: Uint16Arr
     const r = map.regions[id];
     const edge = (right !== id || down !== id);
     const coast = edge && (map.regions[right].type !== r.type || map.regions[down].type !== r.type);
-    if (coast) c = [70, 88, 120];
+    if (coast) c = [22, 32, 43];
     else if (edge && r.type === 'land') c = c.map((v) => v * 0.86);
     const k = (y * w + x) * 4;
     img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
@@ -135,7 +136,7 @@ export function WorldSetupForm({ busy, onCreate, onCancel }: { busy: boolean; on
         <div className="eras" role="radiogroup" aria-label="Era">
           {ERAS.map((e) => (
             <button type="button" key={e.id} role="radio" aria-checked={s.era === e.id} className={`era ${s.era === e.id ? 'on' : ''}`} onClick={() => set('era', e.id)}>
-              <span className="eraicons">{e.units.slice(0, 4).map((u) => <Icon key={u.id} name={u.icon} size={15} />)}</span>
+              <span className="eraicons">{e.units.slice(0, 4).map((u) => <UnitToken key={u.id} era={e.id} unit={u} size={34} />)}</span>
               <b>{e.name}</b>
               <small className="years">{e.years}</small>
               <small>{e.summary}</small>

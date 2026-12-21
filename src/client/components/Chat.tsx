@@ -6,6 +6,9 @@ import { Flag, Icon } from './Art.tsx';
 type Channel = { id: string; label: string; kind: string; unread: number };
 type Msg = { id: number; channel: string; from: number; body: string; at: number };
 
+// The timer and a send can both ask for the same new messages; keep each one once.
+const append = (have: Msg[], more: Msg[]) => [...have, ...more.filter((m) => !have.some((x) => x.id === m.id))].slice(-200);
+
 export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number | null; onOpened: () => void }) {
   const { api, world } = useApp();
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -40,7 +43,7 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
         if (!alive || !m.length) return;
         if (last.current && m.some(x => x.from && x.from !== myId)) sound('message');
         last.current = m[m.length - 1].id;
-        setMsgs((x) => [...x, ...m].slice(-200));
+        setMsgs((x) => append(x, m));
         setTimeout(() => box.current?.scrollTo({ top: box.current.scrollHeight }), 10);
         loadChannels();
       } catch { /* channel may not exist yet */ }
@@ -57,7 +60,7 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
       await api.call('send', isNewDm ? { to: dmTo, body: text } : { channel: current, body: text });
       setText('');
       const m = await api.call<Msg[]>('messages', { channel: current, after: last.current });
-      if (m.length) { last.current = m[m.length - 1].id; setMsgs((x) => [...x, ...m]); }
+      if (m.length) { last.current = m[m.length - 1].id; setMsgs((x) => append(x, m)); }
       setTimeout(() => box.current?.scrollTo({ top: box.current.scrollHeight }), 10);
       loadChannels();
     } catch (x: any) { setErr(x.message); }

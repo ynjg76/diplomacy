@@ -1,3 +1,4 @@
+import { setupOf } from '../../shared/setup.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go } from '../state.tsx';
 import { TopNav } from '../components/Nav.tsx';
@@ -73,7 +74,7 @@ export function Found() {
             <div className="spots">
               {spots.map((s) => (
                 <button key={s.region} aria-pressed={spot?.region===s.region} className={`spot ${spot?.region === s.region ? 'on' : ''}`} onClick={() => setSpot(s)}>
-                  <span><b style={{ fontFamily: 'var(--serif)' }}>{s.name}</b><br /><small className="muted">{map.regions[s.region].continent} · {s.holdings.map((h) => map.regions[h].name).slice(1).join(', ')}</small></span>
+                  <span><b>{s.name}</b><br /><small className="muted">{map.regions[s.region].continent} · {s.holdings.map((h) => map.regions[h].name).slice(1).join(', ')}</small></span>
                   {s.frontier && <span className="pill">frontier</span>}
                 </button>
               ))}
@@ -119,8 +120,8 @@ export function Found() {
           </div>
         </div>
         <div className="stage">
-          <GlobeHost onReady={(v) => { g.current = v; if (world) v.setWorld(world.owner, world.nations, world.units); }} />
-          <div className="banner">Glowing cities are free starting spots. Click one, or pick from the list.</div>
+          <GlobeHost onReady={(v) => { g.current = v; if (world) v.setEra(setupOf(world).era); if (world) v.setWorld(world.owner, world.nations, world.units); }} />
+          <div className="banner">Starting spots are yellow. Pick one here or from the list.</div>
         </div>
       </div>
     </>

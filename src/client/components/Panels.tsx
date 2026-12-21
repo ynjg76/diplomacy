@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { objective } from '../../shared/campaign';
 import { useApp, type MyState, type WorldView } from '../state.tsx';
 import { Flag, Icon } from './Art.tsx';
+import { UnitToken } from './Piece.tsx';
 import { adjudicate, type Order, type Unit } from '../../shared/engine.ts';
 import type { DayReport, Standing } from '../../shared/game.ts';
 import { adjacentFor } from '../../shared/mapgen.ts';
@@ -51,7 +52,7 @@ export function OrdersTab({ my, units, orders, selected, world, actions, onSelec
       return 'Planned strength ' + strength + (result?.success && result.order.kind === "move" ? ' · Advances if others hold. A rival move or cut support could stop it.' : ' · Blocked if others hold. Check support and the route.');
     }
     if (o.kind === 'hold') return 'Defends here. An attacker must beat your defence to force a retreat.';
-    if (o.kind === 'support') return `Adds ${rules.supportWeight?.(unit, o.to ?? o.target) ?? 1} strength if the orders match. An attack here can cut support.`;
+    if (o.kind === 'support') return `Adds ${rules.supportWeight?.(unit, o.to ?? o.target, o.to !== undefined) ?? 1} strength if the orders match. An attack here can cut support.`;
     return 'The passenger needs a matching move. Losing a fleet can break the route.';
   }
   const warnings = orderWarnings(map, n.id, world.units, new Map(plan.map(o => [o.unit, o])), rules);
@@ -73,10 +74,10 @@ export function OrdersTab({ my, units, orders, selected, world, actions, onSelec
           return (
             <li key={u.region}>
               <button className={`ocard ${selected === u.region ? 'on' : ''} ${o ? 'set' : ''}`} onClick={() => onSelect(u.region)} aria-pressed={selected === u.region}>
-                <span className="unitbadge"><Icon name={specOf(era, u).icon} size={17} /></span>
+                <UnitToken era={era.id} unit={specOf(era, u)} color={n.color} size={42} />
                 <span className="body">
                   <b>{specOf(era, u).name} in {name(u.region)}</b>
-                  <span className="ord">{o ? <><Icon name={o.kind} size={14} />{text(o)}</> : <span className="muted">No order yet, will hold</span>}</span>
+                  <span className={`ord ord-${o?.kind ?? 'none'}`} key={text(o)}>{o ? <><Icon name={o.kind} size={14} />{text(o)}</> : <span className="muted">No order yet, will hold</span>}</span>
                   {o && <span className="outcome">{preview(o, u)}</span>}
                   {warnings.has(u.region) && <span className="owarn" role="note">{warnings.get(u.region)}</span>}
                 </span>
@@ -158,7 +159,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
       <h3>Coalition</h3>
       {mine ? (
         <div className="card" style={{ padding: '0.7rem' }}>
-          <b style={{ fontFamily: 'var(--serif)' }}>{mine.name}</b>
+          <b>{mine.name}</b>
           <div className="muted" style={{ fontSize: '0.85rem' }}>{mine.members.map((id) => world.nations.find((n) => n.id === id)?.name).join(', ')}</div>
           <button className="btn small ghost" style={{ marginTop: '0.5rem' }} onClick={() => run('leaveCoalition', {}, 'You left the coalition. Everyone saw.')}>Leave publicly</button>
         </div>
@@ -183,7 +184,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
           <Flag flag={n.flag} width={30} />
           <span className="grow">
             <b><span className="ndot" aria-hidden /><a href={`#/nation/${n.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{n.name}</a>{n.id === myId && <span className="pill you">You</span>}</b>
-            <small>{n.holdings} holdings · {n.units} units · {n.bot ? 'computer-run' : n.ownerName ?? cultureById(n.culture)?.name}</small>
+            <small>{n.holdings} holdings, {n.units} units. {n.bot ? 'Computer-run' : n.ownerName ?? cultureById(n.culture)?.name}</small>
             <span style={{ display: 'flex', gap: 4, marginTop: 2 }}>
               {!n.bot && world.day < n.protectedUntil && <span className="pill prot">protected</span>}
               {!n.bot && n.status === 'active' && <span className={`pill ${n.sealed ? 'sealed' : 'unsealed'}`} title={n.sealed ? 'Orders sealed for today' : 'Still writing orders'}>{n.sealed ? 'sealed' : 'not sealed'}</span>}
@@ -259,7 +260,7 @@ export function RegionTab({ region, locate }: { region: number | null; locate: (
     <div>
       {search}<h2 className="region-name">{owner?.capital === region && "★ "}{r.name}</h2>
       <p className="region-meta">{r.type === 'sea' ? r.continent : `${r.continent}${r.culture ? `, ${cultureById(r.culture).name} lands` : ''}`}</p>
-      <p style={{ fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{r.lore}</p>
+      <p>{r.lore}</p>
       <table style={{ width: '100%', fontSize: '0.9rem', borderCollapse: 'collapse' }}>
         <tbody>
           <tr><td className="muted">Terrain</td><td>{r.type === 'sea' ? (r.terrain === 'deep' ? 'Open sea' : 'Coastal waters') : cap(r.terrain)}{r.coastal ? ', coastal' : ''}</td></tr>

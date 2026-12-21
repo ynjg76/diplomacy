@@ -18,7 +18,7 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState(1);
   const [unitNation, setUnitNation] = useState<number>(me?.nationId ?? 0);
-  const [unitType, setUnitType] = useState<'legion' | 'fleet'>('legion');
+  const [unitType, setUnitType] = useState(() => basicUnit(era, 'legion').id);
   const [protNation, setProtNation] = useState<number>(me?.nationId ?? 0);
   const load = async () => { try { setOv(await api.call('adminOverview')); } catch (e: any) { toast(e.message); } };
   useEffect(() => { load(); }, [world?.day]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,10 +75,10 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
                       <option value={0}>Free city</option>
                       {active.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                     </select>
-                    <select value={unitType} onChange={(e) => setUnitType(e.target.value as any)} aria-label="Unit type">
-                      <option value="legion">{basicUnit(era, 'legion').name}</option><option value="fleet">{basicUnit(era, 'fleet').name}</option>
+                    <select value={unitType} onChange={(e) => setUnitType(e.target.value)} aria-label="Unit type">
+                      {era.units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                     </select>
-                    <button className="btn small" disabled={busy} onClick={() => run('adminPlaceUnit', { region: r.id, type: unitType, nation: unitNation }, () => 'Unit placed.')}>Place</button>
+                    <button className="btn small" disabled={busy} onClick={() => run('adminPlaceUnit', { region: r.id, type: era.units.find((u) => u.id === unitType)!.base, kind: unitType, nation: unitNation }, () => 'Unit placed.')}>Place</button>
                   </div>
                 )}
                 {r.type === 'land' && (

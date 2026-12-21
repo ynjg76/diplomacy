@@ -2,6 +2,7 @@
 // with a contents list; inside the game the same chapters open one at a time in a drawer.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Art.tsx';
+import { Token } from './Piece.tsx';
 import { OrderDiagram } from './Diagrams.tsx';
 import { CULTURES } from '../../shared/names.ts';
 import { objective } from '../../shared/campaign';
@@ -147,7 +148,7 @@ export const CHAPTERS: Chapter[] = [
     body: ({ inGame, onTour }) => (<>
       <p>Each game day, nations negotiate and write secret orders. All orders resolve together. Check the clock or the host-run indicator before you seal.</p>
       <ol className="steps">
-        <li><b>Find your nation.</b> Your units have a gold ring and your borders glow. The house button on the right of the map flies you home.</li>
+        <li><b>Find your nation.</b> Your units have a gold ring and your borders have a bright inner edge. The house button on the right of the map flies you home.</li>
         <li><b>Give each unit an order.</b> Select a unit on the map or in Orders. Pick a highlighted destination or choose one from the list.</li>
         <li><b>Go for a free city.</b> Free cities have one guard. Move one unit in and have a second unit support that move: two beats one.</li>
         <li><b>Talk to your neighbours.</b> Open Diplomacy or tap Chat on a phone. Send a direct message, speak publicly or coordinate in a coalition. Promises are not enforced, so choose who to trust.</li>
@@ -212,8 +213,8 @@ export const CHAPTERS: Chapter[] = [
       </div>
       <h4>Basic units on Terra</h4>
       <dl className="ctl">
-        <dt><Icon name="legion" size={16} /> Legion</dt><dd>Marches on land. Crosses water only on a convoy.</dd>
-        <dt><Icon name="fleet" size={16} /> Fleet</dt><dd>Sails the seas and coastal land. Cannot go inland.</dd>
+        <dt><Token id="legion" domain="land" size={26} /> Legion</dt><dd>Marches on land. Crosses water only on a convoy.</dd>
+        <dt><Token id="fleet" domain="sea" size={26} /> Fleet</dt><dd>Sails the seas and coastal land. Cannot go inland.</dd>
       </dl>
     </>),
   },

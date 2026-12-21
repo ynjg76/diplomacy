@@ -1,29 +1,9 @@
-// Scroll-triggered reveals and small motion helpers for the landing page.
+// Small motion helpers for the landing page.
 // Everything degrades to the finished state when the visitor prefers reduced motion.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 export const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-/** Adds `.in` to every [data-reveal] / [data-inview] inside root once it scrolls into view. */
-export function useReveal(root: RefObject<HTMLElement | null>, deps: unknown[] = []) {
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const items = el.querySelectorAll<HTMLElement>('[data-reveal], [data-inview]');
-    if (reducedMotion() || !('IntersectionObserver' in window)) {
-      items.forEach((i) => i.classList.add('in'));
-      return;
-    }
-    el.classList.add('reveal-on');
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.12 });
-    items.forEach((i) => { if (!i.classList.contains('in')) io.observe(i); });
-    return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-}
 
 /** Writes scroll-linked CSS variables: --sy on root (page scroll) and --p on each [data-progress] (0..1 through the viewport). */
 export function useScrollVars(root: RefObject<HTMLElement | null>) {
