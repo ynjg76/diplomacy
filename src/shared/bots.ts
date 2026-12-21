@@ -27,7 +27,7 @@ export function botOrders(game: Game, n: Nation): Order[] {
     // guard a home holding if an enemy is next door, now and then
     if (n.home.includes(u.region) && enemyNear(u.region) && r() < 0.6) { orders.set(u.region, { kind: 'hold', unit: u.region }); continue; }
     const d = dist[u.type];
-    const opts = moveTargets(map, u, w.units).filter((t) => !claimed.has(t) && d[t] >= 0 && !(at.get(t)?.nation === n.id));
+    const opts = moveTargets(map, u, w.units, ctx.rules).filter((t) => !claimed.has(t) && d[t] >= 0 && !(at.get(t)?.nation === n.id));
     if (!opts.length) continue;
     opts.sort((a, b) => d[a] - d[b] || r() - 0.5);
     let dest = opts[0];
@@ -37,7 +37,7 @@ export function botOrders(game: Game, n: Nation): Order[] {
     if (checkOrder(ctx, n.id, o)) continue;
     if (occ && occ.nation !== n.id) {
       // find a helper
-      const helper = mine.find((h) => h !== u && !orders.has(h.region) && supportReach(map, h).includes(dest));
+      const helper = mine.find((h) => h !== u && !orders.has(h.region) && supportReach(map, h, ctx.rules).includes(dest));
       if (!helper) continue; // wait for a partner
       orders.set(helper.region, { kind: 'support', unit: helper.region, target: u.region, to: dest });
     }

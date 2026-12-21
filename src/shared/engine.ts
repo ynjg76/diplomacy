@@ -5,14 +5,57 @@
 // convoy paradoxes make the convoyed moves fail).
 import { adjacentFor, type GameMap, type UnitType } from './mapgen.ts';
 
-export interface Unit { region: number; nation: number; type: UnitType }
+export interface Unit {
+  region: number; nation: number; type: UnitType;
+  /** The era unit this is (cavalry, artillery…). Missing = the era's basic piece of its type. */
+  kind?: string;
+  /** Days in a row this unit has stayed put; kept only in eras whose rules use it (trenches). */
+  held?: number;
+}
+
+/** Era abilities layered on the basic rules. Every hook is optional; with none, the classic rules apply. */
+export interface UnitRules {
+  /** Regions this unit may move to directly although they are not adjacent (roads, railways, blitz). */
+  extraMoves?(u: Unit): number[];
+  /** Extra restriction on where a unit may go (coastal ships, aircraft). */
+  canEnter?(u: Unit, r: number): boolean;
+  /** Regions this unit can support into, when it differs from where it could move. */
+  supportRange?(u: Unit): number[] | undefined;
+  attackBonus?(u: Unit, to: number): number;
+  holdBonus?(u: Unit): number;
+  supportWeight?(supporter: Unit, to: number): number;
+  /** false switches convoy orders off. */
+  convoys?: boolean;
+  canBeConvoyed?(u: Unit): boolean;
+}
+
+/** Wraps the hooks with defaults and per-unit caches. */
+export function withRules(map: GameMap, rules: UnitRules = {}) {
+  const extra = new Map<Unit, number[]>(), support = new Map<Unit, number[] | undefined>();
+  const enter = (u: Unit, r: number) => (rules.canEnter ? rules.canEnter(u, r) : true);
+  const extraMoves = (u: Unit) => { let x = extra.get(u); if (!x) { x = rules.extraMoves?.(u) ?? []; extra.set(u, x); } return x; };
+  const direct = (u: Unit, to: number) => (adjacentFor(map, u.region, to, u.type) && enter(u, to)) || extraMoves(u).includes(to);
+  const supportsInto = (u: Unit, to: number) => {
+    if (!support.has(u)) support.set(u, rules.supportRange?.(u));
+    const range = support.get(u);
+    return range ? range.includes(to) : adjacentFor(map, u.region, to, u.type) && enter(u, to);
+  };
+  return {
+    enter, extraMoves, direct, supportsInto,
+    convoys: rules.convoys !== false,
+    canBeConvoyed: (u: Unit) => u.type === 'legion' && (rules.canBeConvoyed ? rules.canBeConvoyed(u) : true),
+    attackBonus: (u: Unit, to: number) => rules.attackBonus?.(u, to) ?? 0,
+    holdBonus: (u: Unit) => rules.holdBonus?.(u) ?? 0,
+    weight: (s: Unit, to: number) => rules.supportWeight?.(s, to) ?? 1,
+  };
+}
 export type Order =
   | { kind: 'hold'; unit: number }
   | { kind: 'move'; unit: number; to: number }
   | { kind: 'support'; unit: number; target: number; to?: number } // to omitted = support hold
   | { kind: 'convoy'; unit: number; target: number; to: number };
 
-export interface OrderResult { order: Order; nation: number; type: UnitType; success: boolean; note?: string }
+export interface OrderResult { order: Order; nation: number; type: UnitType; kind?: string; success: boolean; note?: string }
 export interface Dislodged { unit: Unit; from: number /* attacker origin */ }
 export interface Adjudication {
   results: OrderResult[];
@@ -23,7 +66,8 @@ export interface Adjudication {
 
 const U = 0, G = 1, R = 2;
 
-export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudication {
+export function adjudicate(map: GameMap, units: Unit[], given: Order[], rules: UnitRules = {}): Adjudication {
+  const X = withRules(map, rules);
   const unitAt = new Map<number, Unit>();
   for (const u of units) unitAt.set(u.region, u);
   const orders = new Map<number, Order>();
@@ -37,17 +81,18 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudic
     let bad: string | null = null;
     if (o.kind === 'move') {
       if (o.to === r) bad = 'cannot move to own region';
-      else if (!adjacentFor(map, r, o.to, u.type)) {
-        if (u.type !== 'legion' || map.regions[o.to]?.type !== 'land') bad = 'not adjacent';
+      else if (!X.direct(u, o.to)) {
+        if (!X.convoys || !X.canBeConvoyed(u) || map.regions[o.to]?.type !== 'land' || !X.enter(u, o.to)) bad = 'not adjacent';
       }
     } else if (o.kind === 'support') {
       const tu = unitAt.get(o.target);
       if (!tu) bad = 'no unit to support';
       else if (o.to === undefined) {
-        if (!adjacentFor(map, r, o.target, u.type) && !reachableForSupport(map, r, o.target, u.type)) bad = 'cannot reach';
-      } else if (!reachableForSupport(map, r, o.to, u.type)) bad = 'cannot reach';
+        if (!X.supportsInto(u, o.target)) bad = 'cannot reach';
+      } else if (!X.supportsInto(u, o.to)) bad = 'cannot reach';
     } else if (o.kind === 'convoy') {
-      if (u.type !== 'fleet' || map.regions[r].type !== 'sea') bad = 'only fleets at sea convoy';
+      if (!X.convoys) bad = 'convoys are off';
+      else if (u.type !== 'fleet' || map.regions[r].type !== 'sea') bad = 'only fleets at sea convoy';
       const tu = unitAt.get(o.target);
       if (!tu || tu.type !== 'legion') bad = 'no legion to convoy';
     }
@@ -55,7 +100,7 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudic
   }
 
   const moveOf = (r: number) => { const o = orders.get(r); return o && o.kind === 'move' ? o : null; };
-  const viaConvoy = (r: number) => { const o = moveOf(r); return !!o && !adjacentFor(map, r, o.to, unitAt.get(r)!.type); };
+  const viaConvoy = (r: number) => { const o = moveOf(r); return !!o && !X.direct(unitAt.get(r)!, o.to); };
   // index orders by what they relate to
   const movesInto = new Map<number, number[]>();
   const supportsFor = new Map<string, number[]>(); // key target:to | target:h
@@ -114,8 +159,19 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudic
     }
   }
 
-  const supportCount = (key: string, excludeNation?: number) =>
-    (supportsFor.get(key) || []).filter((s) => (excludeNation === undefined || unitAt.get(s)!.nation !== excludeNation) && resolve(s)).length;
+  // supports, weighted (siege engines count double against cities)
+  const supportCount = (key: string, excludeNation?: number) => {
+    let total = 0;
+    for (const s of supportsFor.get(key) || []) {
+      const su = unitAt.get(s)!;
+      if ((excludeNation === undefined || su.nation !== excludeNation) && resolve(s)) {
+        const o = orders.get(s) as Extract<Order, { kind: 'support' }>;
+        total += X.weight(su, o.to ?? o.target);
+      }
+    }
+    return total;
+  };
+  const power = (r: number) => { const o = moveOf(r)!; return 1 + X.attackBonus(unitAt.get(r)!, o.to); };
 
   function path(r: number): boolean {
     const o = moveOf(r)!;
@@ -141,7 +197,7 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudic
     const u = unitAt.get(r);
     if (!u) return 0;
     if (moveOf(r)) return resolve(r) ? 0 : 1;
-    return 1 + supportCount(`${r}:h`);
+    return 1 + X.holdBonus(u) + supportCount(`${r}:h`);
   }
   function attackStrength(a: number) {
     if (!path(a)) return 0;
@@ -149,16 +205,16 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudic
     const me = unitAt.get(a)!;
     const du = unitAt.get(o.to);
     const key = `${a}:${o.to}`;
-    if (!du || (moveOf(o.to) && !headToHead(a) && resolve(o.to))) return 1 + supportCount(key);
+    if (!du || (moveOf(o.to) && !headToHead(a) && resolve(o.to))) return power(a) + supportCount(key);
     if (du.nation === me.nation) return 0;
-    return 1 + supportCount(key, du.nation);
+    return power(a) + supportCount(key, du.nation);
   }
-  const defendStrength = (b: number) => 1 + supportCount(`${b}:${moveOf(b)!.to}`);
+  const defendStrength = (b: number) => power(b) + supportCount(`${b}:${moveOf(b)!.to}`);
   function preventStrength(c: number) {
     if (!path(c)) return 0;
     const o = moveOf(c)!;
     if (headToHead(c) && resolve(o.to)) return 0;
-    return 1 + supportCount(`${c}:${o.to}`);
+    return power(c) + supportCount(`${c}:${o.to}`);
   }
 
   function adj(nr: number): boolean {
@@ -201,7 +257,7 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[]): Adjudic
     const ok = o.kind === 'hold' ? true : resolve(r);
     let note = notes.get(r);
     if (!note && !ok) note = o.kind === 'move' ? 'bounced' : o.kind === 'support' ? 'cut or void' : o.kind === 'convoy' ? 'disrupted' : undefined;
-    results.push({ order: o, nation: u.nation, type: u.type, success: ok, note });
+    results.push({ order: o, nation: u.nation, type: u.type, ...(u.kind ? { kind: u.kind } : {}), success: ok, note });
     if (o.kind === 'move' && ok) moved.push({ from: r, to: o.to });
   }
   const movedFrom = new Set(moved.map((m) => m.from));

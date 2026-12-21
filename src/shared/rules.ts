@@ -1,15 +1,16 @@
 // Order legality helpers shared by the browser (to only offer legal orders) and the
 // server (to re-check everything it receives).
 import { adjacentFor, canOccupy, type GameMap } from './mapgen.ts';
-import type { Order, Unit } from './engine.ts';
+import type { Order, Unit, UnitRules } from './engine.ts';
 
-export function neighbours(map: GameMap, unit: Unit): number[] {
-  return map.regions[unit.region].adj.filter((r) => adjacentFor(map, unit.region, r, unit.type));
+export function neighbours(map: GameMap, unit: Unit, rules?: UnitRules): number[] {
+  return map.regions[unit.region].adj.filter((r) => adjacentFor(map, unit.region, r, unit.type) && (!rules?.canEnter || rules.canEnter(unit, r)));
 }
 
 /** Land regions a legion could reach by convoy through sea regions that hold fleets. */
-export function convoyTargets(map: GameMap, unit: Unit, units: Unit[]): number[] {
+export function convoyTargets(map: GameMap, unit: Unit, units: Unit[], rules?: UnitRules): number[] {
   if (unit.type !== 'legion') return [];
+  if (rules && (rules.convoys === false || (rules.canBeConvoyed && !rules.canBeConvoyed(unit)))) return [];
   const fleetSeas = new Set(units.filter((u) => u.type === 'fleet' && map.regions[u.region].type === 'sea').map((u) => u.region));
   const start = map.regions[unit.region].adj.filter((s) => fleetSeas.has(s));
   const seen = new Set(start);
@@ -20,19 +21,22 @@ export function convoyTargets(map: GameMap, unit: Unit, units: Unit[]): number[]
     for (const n of map.regions[s].adj) {
       const R = map.regions[n];
       if (fleetSeas.has(n) && !seen.has(n)) { seen.add(n); q.push(n); }
-      if (R.type === 'land' && R.coastal && n !== unit.region && !adjacentFor(map, unit.region, n, 'legion')) out.add(n);
+      if (R.type === 'land' && R.coastal && n !== unit.region && !adjacentFor(map, unit.region, n, 'legion') && (!rules?.canEnter || rules.canEnter(unit, n))) out.add(n);
     }
   }
   return [...out];
 }
 
-export function moveTargets(map: GameMap, unit: Unit, units: Unit[]) {
-  return [...neighbours(map, unit), ...convoyTargets(map, unit, units)];
+export function moveTargets(map: GameMap, unit: Unit, units: Unit[], rules?: UnitRules) {
+  const near = neighbours(map, unit, rules);
+  const extra = (rules?.extraMoves?.(unit) ?? []).filter((r) => !near.includes(r));
+  const sea = convoyTargets(map, unit, units, rules).filter((r) => !extra.includes(r));
+  return [...near, ...extra, ...sea];
 }
 
 /** Regions this unit can lend support into. */
-export function supportReach(map: GameMap, unit: Unit) {
-  return neighbours(map, unit);
+export function supportReach(map: GameMap, unit: Unit, rules?: UnitRules) {
+  return rules?.supportRange?.(unit) ?? neighbours(map, unit, rules);
 }
 
 /** Geodesic-ish graph distance on any passable region, used for bots and retreats. */
@@ -53,18 +57,20 @@ export interface Ctx {
   owner: number[];
   /** true when the two nations may not fight (newcomer protection). */
   shielded: (a: number, b: number) => boolean;
+  /** Era abilities (see eras.ts); missing = the classic rules. */
+  rules?: UnitRules;
 }
 
 /** Returns null when legal, otherwise a plain-language reason. */
 export function checkOrder(ctx: Ctx, nation: number, o: Order): string | null {
-  const { map, units } = ctx;
+  const { map, units, rules } = ctx;
   const at = new Map(units.map((u) => [u.region, u]));
   const u = at.get(o.unit);
   if (!u || u.nation !== nation) return 'That is not your unit.';
   if (o.kind === 'hold') return null;
   if (o.kind === 'move') {
-    if (!moveTargets(map, u, units).includes(o.to)) return 'That region is out of reach.';
     if (!canOccupy(map.regions[o.to], u.type)) return 'That unit cannot go there.';
+    if (!moveTargets(map, u, units, rules).includes(o.to)) return rules?.canEnter && !rules.canEnter(u, o.to) && map.regions[u.region].adj.includes(o.to) ? 'That unit cannot go there.' : 'That region is out of reach.';
     const occ = at.get(o.to);
     const victim = occ && occ.nation > 0 ? occ.nation : ctx.owner[o.to] > 0 ? ctx.owner[o.to] : 0;
     if (victim && victim !== nation && ctx.shielded(nation, victim)) return 'Newcomer protection: these nations cannot fight yet.';
@@ -74,13 +80,14 @@ export function checkOrder(ctx: Ctx, nation: number, o: Order): string | null {
     const t = at.get(o.target);
     if (!t) return 'There is no unit there to support.';
     if (o.target === o.unit) return 'A unit cannot support itself.';
-    const reach = supportReach(map, u);
+    const reach = supportReach(map, u, rules);
     if (o.to === undefined) return reach.includes(o.target) ? null : 'Too far away to support that unit.';
     if (!reach.includes(o.to)) return 'Your unit cannot reach that region to support.';
-    if (!moveTargets(map, t, units).includes(o.to)) return 'That unit cannot move there.';
+    if (!moveTargets(map, t, units, rules).includes(o.to)) return 'That unit cannot move there.';
     return null;
   }
   if (o.kind === 'convoy') {
+    if (rules?.convoys === false) return 'Convoys are not used in Simple worlds.';
     if (u.type !== 'fleet' || map.regions[u.region].type !== 'sea') return 'Only fleets at sea can convoy.';
     const t = at.get(o.target);
     if (!t || t.type !== 'legion') return 'Only legions can be convoyed.';

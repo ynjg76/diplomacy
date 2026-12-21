@@ -8,13 +8,15 @@ import { bfs, checkOrder, describeOrder, explainFailure, type Ctx } from './rule
 import { CULTURES, cultureById, channelKeys } from './names.ts';
 import { mulberry32, pick, shuffle } from './rng.ts';
 import { botOrders } from './bots.ts';
+import { eraById, roster, specOf } from './eras.ts';
+import { hazardGap, mapFor, normalizeSetup, rulesFor, setupOf, SIZES, tracksHeld, type WorldSetup } from './setup.ts';
 
 export const PROTECTION_DAYS = 3;
 export const DORMANT_AFTER = 7;
 export const MUSTER_EVERY = 7;
 
 export const hazards = ['Meteor', 'Tornado', 'Hurricane', 'Blizzard', 'Tsunami'] as const;
-export function forecast(map: GameMap, day: number, random = Math.random) {
+export function forecast(map: GameMap, day: number, random = Math.random, gap: [number, number] = [5, 10]) {
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)];
   const kind = pick(hazards);
   const eligible = map.regions.filter(r => {
@@ -31,7 +33,7 @@ export function forecast(map: GameMap, day: number, random = Math.random) {
   const count = kind === 'Meteor' ? 0 : kind === 'Tornado' ? 1 : 2;
   const regions = [center.id];
   while (nearby.length && regions.length <= count) regions.push(...nearby.splice(Math.floor(random()*nearby.length),1));
-  return { kind, center: center.id, regions, day: day + 5 + Math.floor(random()*10) };
+  return { kind, center: center.id, regions, day: day + gap[0] + Math.floor(random()*gap[1]) };
 }
 
 export interface Flag { field: string; division: string; second: string; charge: string; chargeColor: string }
@@ -43,7 +45,7 @@ export interface Nation {
 export interface User { id: string; username: string; email: string; hash: string; isAdmin: boolean; createdAt: number; nationId: number | null }
 export interface Message { id: number; channel: string; from: number; body: string; at: number }
 export interface Coalition { id: number; name: string; color: string; founder: number; members: number[]; invites: number[]; foundedDay: number }
-export interface Standing { retreats: Record<number, number>; builds: { region: number; type: UnitType }[] }
+export interface Standing { retreats: Record<number, number>; builds: { region: number; type: UnitType; kind?: string }[] }
 export interface Capture { region: number; from: number; to: number }
 export interface DayReport {
   day: number; resolvedAt: number; muster: boolean;
@@ -62,6 +64,8 @@ export interface World {
 }
 export interface Db {
   worldName?: string;
+  /** How this world was set up (era, map, size, complexity). Missing = Terra, Medieval, Standard. */
+  setup?: WorldSetup;
   rooms?: { id: string; name: string; invite: string; db: Db }[];
   weather?: ReturnType<typeof forecast>;
   version: number; mapSeed: number;
@@ -71,6 +75,8 @@ export interface Db {
   reads: Record<string, Record<string, number>>; // userId -> channel -> last read message id
   settings: {
     tickHourUtc: number; tickMinuteUtc: number; tickEveryMinutes: number; openTick: boolean;
+    /** The day resolves only when the host resolves it (or every player seals). */
+    manual?: boolean;
     /** Resolve the day as soon as every active player has sealed their orders. Missing = on. */
     autoResolve?: boolean;
     /** Emails that are made admins when they join. When set, the first player is not made admin automatically. */
@@ -110,6 +116,7 @@ export function newDb(map: GameMap, now: number, settings?: Partial<Db['settings
 }
 
 export function nextTick(s: Db['settings'], now: number): number {
+  if (s.manual) return now + 3650 * 86400000;
   if (s.tickEveryMinutes > 0) { const p = s.tickEveryMinutes * 60000; return Math.floor(now / p) * p + p; }
   const d = new Date(now);
   const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), s.tickHourUtc, s.tickMinuteUtc);
@@ -139,7 +146,15 @@ export class Game {
     if (a <= 0 || b <= 0 || a === b) return false;
     return this.isProtected(this.nation(a)) || this.isProtected(this.nation(b));
   };
-  ctx(): Ctx { return { map: this.map, units: this.w.units, owner: this.w.owner, shielded: this.shielded }; }
+  ctx(): Ctx { return { map: this.map, units: this.w.units, owner: this.w.owner, shielded: this.shielded, rules: this.rules() }; }
+  get setup() { return setupOf(this.db); }
+  get era() { return eraById(this.setup.era); }
+  /** The era's unit abilities for the board as it stands now. */
+  rules() { return rulesFor(this.setup, this.map, this.w); }
+  /** What a unit is called in this world's era. */
+  unitName(u: { type: UnitType; kind?: string }) { return specOf(this.era, u).name; }
+  /** The map of a private world. */
+  private roomMap(db: Db) { return mapFor(setupOf(db), this.map); }
   holdingsOf(id: number) { return this.map.regions.filter((r) => r.holding && this.w.owner[r.id] === id).length; }
   isMusterDay(day = this.w.day) { return day % MUSTER_EVERY === 0; }
 
@@ -209,6 +224,7 @@ export class Game {
       day: this.w.day, nextTickAt: this.w.nextTickAt, now: this.deps.now(), muster: this.isMusterDay(),
       daysToMuster: (MUSTER_EVERY - (this.w.day % MUSTER_EVERY)) % MUSTER_EVERY,
       name: this.db.worldName ?? "Terra",
+      setup: this.setup,
       weather: this.db.weather && this.db.weather.day - this.w.day <= 2 ? this.db.weather : undefined, units: this.w.units, owner: this.w.owner, nations,
       coalitions: this.db.coalitions.map((c) => ({ id: c.id, name: c.name, color: c.color, members: c.members })),
       stats: {
@@ -367,8 +383,14 @@ export class Game {
     const n = this.requireNation(t);
     const retreats: Record<number, number> = {};
     for (const [k, v] of Object.entries(a.retreats || {})) retreats[Number(k)] = Number(v);
-    const builds = (a.builds || []).filter((b) => n.home.includes(Number(b.region)) && (b.type === 'legion' || (b.type === 'fleet' && this.map.regions[b.region].coastal)))
-      .map((b) => ({ region: Number(b.region), type: b.type }));
+    const allowed = roster(this.era, this.setup.complexity);
+    const builds = (a.builds || []).flatMap((b) => {
+      const region = Number(b.region);
+      if (!n.home.includes(region)) return [];
+      const spec = b.kind ? allowed.find((u) => u.id === b.kind) : allowed.find((u) => u.tier === 'basic' && u.base === b.type);
+      if (!spec || (spec.base === 'fleet' && !this.map.regions[region]?.coastal)) return [];
+      return [{ region, type: spec.base, ...(spec.tier === 'basic' ? {} : { kind: spec.id }) }];
+    });
     this.db.standing[n.id] = { retreats, builds };
     this.deps.save();
     return this.db.standing[n.id];
@@ -378,7 +400,8 @@ export class Game {
   maybeTick() {
     let changed = false;
     for (const room of this.db.rooms ?? []) {
-      if (new Game(room.db, this.map, this.deps).maybeTick()) changed = true;
+      // only build a room's game (and its map) when its day is due
+      if (this.deps.now() >= room.db.world.nextTickAt && new Game(room.db, this.roomMap(room.db), this.deps).maybeTick()) changed = true;
     }
     if (this.deps.now() >= this.w.nextTickAt) { this.tick(); return true; }
     return changed;
@@ -422,8 +445,12 @@ export class Game {
         if (impact.regions.includes(o.unit)) all[i] = { kind: 'hold', unit: o.unit };
       }
     }
-    if (!event || day >= event.day) this.db.weather = forecast(map, day);
-    const adj = adjudicate(map, w.units, all);
+    if (!event || day >= event.day) {
+      const gap = hazardGap(this.setup.hazards);
+      this.db.weather = gap ? forecast(map, day, Math.random, gap) : undefined;
+    }
+    const adj = adjudicate(map, w.units, all, ctx.rules);
+    const held = tracksHeld(this.setup);
 
     // 3. apply moves
     const dislodgedSet = new Set(adj.dislodged.map((d) => d.unit.region));
@@ -432,7 +459,9 @@ export class Game {
     for (const u of w.units) {
       if (dislodgedSet.has(u.region)) continue;
       const to = movedFrom.get(u.region);
-      next.push({ ...u, region: to ?? u.region });
+      const v = { ...u, region: to ?? u.region };
+      if (held) v.held = to === undefined ? (u.held ?? 0) + 1 : 0;
+      next.push(v);
     }
     // 4. retreats (standing preference, else toward home), same tick
     const occupied = new Set(next.map((u) => u.region));
@@ -440,7 +469,7 @@ export class Game {
     const retreatOut: DayReport['dislodged'] = [];
     for (const d of adj.dislodged) {
       if (d.unit.nation === 0) { retreatOut.push({ unit: d.unit, to: null }); continue; }
-      const options = map.regions[d.unit.region].adj.filter((r) => adjacentFor(map, d.unit.region, r, d.unit.type) && !occupied.has(r) && !adj.contested.has(r) && r !== d.from);
+      const options = map.regions[d.unit.region].adj.filter((r) => adjacentFor(map, d.unit.region, r, d.unit.type) && (!ctx.rules?.canEnter || ctx.rules.canEnter(d.unit, r)) && !occupied.has(r) && !adj.contested.has(r) && r !== d.from);
       const pref = this.db.standing[d.unit.nation]?.retreats?.[d.unit.region];
       let to: number | null = null;
       if (pref !== undefined && pref >= 0 && options.includes(pref)) to = pref;
@@ -455,7 +484,7 @@ export class Game {
       wants.get(to)!.push({ d, to });
     }
     for (const [to, list] of wants) {
-      if (list.length === 1) { next.push({ ...list[0].d.unit, region: to }); retreatOut.push({ unit: list[0].d.unit, to }); }
+      if (list.length === 1) { next.push({ ...list[0].d.unit, region: to, ...(held ? { held: 0 } : {}) }); retreatOut.push({ unit: list[0].d.unit, to }); }
       else list.forEach((x) => retreatOut.push({ unit: x.d.unit, to: null }));
     }
     w.units = next;
@@ -497,7 +526,11 @@ export class Game {
           const queue = [...(this.db.standing[n.id]?.builds ?? [])];
           const free = n.home.filter((h) => w.owner[h] === n.id && !w.units.some((u) => u.region === h));
           const plan: Unit[] = [];
-          for (const b of queue) if (bal > plan.length && free.includes(b.region) && !plan.some((p) => p.region === b.region)) plan.push({ region: b.region, nation: n.id, type: b.type });
+          for (const b of queue) {
+            const spec = b.kind ? this.era.units.find((x) => x.id === b.kind) : undefined;
+            if (spec?.unlockDay && day < spec.unlockDay) continue;
+            if (bal > plan.length && free.includes(b.region) && !plan.some((p) => p.region === b.region)) plan.push({ region: b.region, nation: n.id, type: b.type, ...(b.kind ? { kind: b.kind } : {}) });
+          }
           for (const h of free) if (bal > plan.length && !plan.some((p) => p.region === h)) {
             const hasFleet = mine.some((u) => u.type === 'fleet');
             plan.push({ region: h, nation: n.id, type: map.regions[h].coastal && !hasFleet ? 'fleet' : 'legion' });
@@ -514,7 +547,8 @@ export class Game {
     }
 
     // 8. headlines
-    const results = adj.results.map((r) => ({ ...r, text: describeOrder(map, r.order, r.nation === 0 ? 'garrison' : r.type), why: r.nation > 0 ? explainFailure(map, r, all, before) : undefined }));
+    const label = (r: OrderResult) => (r.nation === 0 ? 'garrison' : this.unitName(r).toLowerCase());
+    const results = adj.results.map((r) => ({ ...r, text: describeOrder(map, r.order, label(r)), why: r.nation > 0 ? explainFailure(map, r, all, before) : undefined }));
     const byTaker = new Map<number, Capture[]>();
     for (const c of captures) { if (!byTaker.has(c.to)) byTaker.set(c.to, []); byTaker.get(c.to)!.push(c); }
     const takes: string[] = [];
@@ -731,7 +765,7 @@ export class Game {
     this.deps.save();
     return { nation: n!.id, protectedUntil: n!.protectedUntil };
   }
-  adminPlaceUnit(t: Caller, a: { region: number; type: UnitType; nation: number }) {
+  adminPlaceUnit(t: Caller, a: { region: number; type: UnitType; nation: number; kind?: string }) {
     this.requireAdmin(t);
     const r = this.adminRegion(a.region);
     const nation = Number(a.nation);
@@ -741,7 +775,8 @@ export class Game {
     if (a.type === 'legion' && r.type !== 'land') fail('Legions stand on land.');
     if (a.type === 'fleet' && !(r.type === 'sea' || r.coastal)) fail('Fleets need sea or a coast.');
     if (this.w.units.some((u) => u.region === r.id)) fail('That region already has a unit.');
-    this.w.units.push({ region: r.id, nation, type: a.type });
+    const spec = a.kind ? this.era.units.find((u) => u.id === a.kind && u.base === a.type) : undefined;
+    this.w.units.push({ region: r.id, nation, type: a.type, ...(spec && spec.tier !== 'basic' ? { kind: spec.id } : {}) });
     if (nation > 0 && r.type === 'land') this.w.owner[r.id] = nation;
     this.deps.save();
     return { ok: true };
@@ -805,9 +840,17 @@ export class Game {
         const name = String(args?.name ?? '').trim();
         if (!name || name.length > 48) fail('Enter a world name up to 48 characters.');
         if (rooms.filter(r => r.db.users[0]?.id === user.id).length >= 10) fail('You already host ten worlds.');
-        const db = newDb(this.map, this.deps.now());
+        const setup = normalizeSetup(args?.setup);
+        const map = mapFor(setup, this.map);
+        const db = newDb(map, this.deps.now(), setup.pace === 'twice' ? { tickEveryMinutes: 720 } : setup.pace === 'manual' ? { manual: true } : {});
         db.worldName = name;
+        db.setup = setup;
+        db.mapSeed = map.seed;
         db.users.push(member(true));
+        if (setup.bots !== 'none') {
+          const size = SIZES[setup.size].bots;
+          new Game(db, map, this.deps).seedBots(setup.bots === 'few' ? Math.max(2, Math.round(size / 4)) : size, setup.seed);
+        }
         const id = this.deps.token();
         rooms.push({ id, name, invite: this.deps.token(), db });
         this.deps.save();
@@ -824,7 +867,7 @@ export class Game {
       return rooms.flatMap(r => {
         const u = r.db.users.find(u => u.id === user.id);
         return u ? [{ id: r.id, name: r.name, invite: u.isAdmin ? r.invite : undefined,
-          day: r.db.world.day, members: r.db.users.length }] : [];
+          day: r.db.world.day, members: r.db.users.length, setup: setupOf(r.db) }] : [];
       });
     }
     if (args?.roomId && !['signup','login','logout'].includes(method)) {
@@ -832,7 +875,7 @@ export class Game {
       const room = this.db.rooms?.find(r => r.id === args.roomId);
       if (!user || !room?.db.users.some(u => u.id === user.id)) fail('Select a world you belong to.');
       const { roomId, ...rest } = args;
-      const child = new Game(room!.db, this.map, this.deps);
+      const child = new Game(room!.db, this.roomMap(room!.db), this.deps);
       const result = await child.call(method, { uid: user!.id }, rest);
       if (method === 'me') return { ...result, email: user!.email };
       return result;
