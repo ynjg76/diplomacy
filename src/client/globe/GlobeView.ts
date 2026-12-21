@@ -7,6 +7,8 @@ import { makeLocator, type GameMap } from '../../shared/mapgen.ts';
 import type { Unit } from '../../shared/engine.ts';
 import { latLonToVec, noisePerm } from '../../shared/rng.ts';
 import { paintBase } from './paint.ts';
+import { eraById, specOf, type EraId } from '../../shared/eras.ts';
+import { artFor, CHIP, domainOf, GARRISON, INK, paintArt, type Domain, type Layer } from '../unitart.ts';
 
 export interface Arrow { kind: 'move' | 'support' | 'convoy' | 'hold'; from: number; to: number; via?: number; color: string; failed?: boolean; faint?: boolean }
 export type Overlay = { layer: 'atlas' | 'political' | 'terrain' | 'holdings' | 'military';
@@ -166,10 +168,10 @@ const frag = /* glsl */ `
     // highlights: legal targets pulse, selection glows
     float pulse = 0.5 + 0.5 * sin(uTime * 4.0);
     if (uAnyHi > 0.5 && hi.r < 0.5 && hi.g < 0.5) col *= 0.8;
-    if (hi.r > 0.5) col = mix(col, vec3(0.98, 0.84, 0.45), 0.3 + 0.18 * pulse);
+    if (hi.r > 0.5) col = mix(col, vec3(0.98, 0.82, 0.4), 0.58 + 0.16 * pulse);
     if (hi.g > 0.5) col = mix(col, vec3(1.0, 0.97, 0.88), 0.4);
     if (hi.b > 0.5) col = mix(col, vec3(1.0), 0.16);
-    if (hi.a > 0.5 && hi.a < 0.9) col = mix(col, vec3(0.55, 0.18, 0.17), 0.35);
+    if (hi.a > 0.5 && hi.a < 0.9) col = mix(col, vec3(0.98, 0.82, 0.4), 0.74); // land that comes with a starting spot
     // light: soft terminator, never fully dark
     if (uFlat < 0.5) {
       float d = dot(normalize(vNormalW), normalize(uSun));
@@ -187,7 +189,7 @@ const atmoVert = /* glsl */ `
   void main() { vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const atmoFrag = /* glsl */ `
   varying vec3 vN; varying vec3 vV; uniform vec3 uColor;
-  void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(uColor, f * 0.55); }`;
+  void main() { gl_FragColor = vec4(uColor, 1.0); }`;
 
 export class GlobeView {
   renderer: THREE.WebGLRenderer;
@@ -292,9 +294,9 @@ export class GlobeView {
     this.globe = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 96), this.mat);
     this.plane = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), this.mat);
     this.plane.visible = false;
-    this.atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 64, 32), new THREE.ShaderMaterial({
-      vertexShader: atmoVert, fragmentShader: atmoFrag, uniforms: { uColor: { value: new THREE.Color('#a9c9e2') } },
-      transparent: true, side: THREE.BackSide, depthWrite: false,
+    this.atmo = new THREE.Mesh(new THREE.SphereGeometry(1.022, 96, 48), new THREE.ShaderMaterial({
+      vertexShader: atmoVert, fragmentShader: atmoFrag, uniforms: { uColor: { value: new THREE.Color('#f4fbfd') } },
+      side: THREE.BackSide, depthWrite: false,
     }));
     this.scene.add(this.globe, this.plane, this.atmo, this.unitGroup, this.arrowGroup, this.markerGroup);
     this.scene.add(new THREE.AmbientLight('#fff4e0', 1.5));
@@ -316,6 +318,7 @@ export class GlobeView {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
     this.visibility.observe(el);
+    document.fonts?.ready.then(() => { this.labelDirty = true; });
     this.resize();
     this.loop();
   }
@@ -342,6 +345,9 @@ export class GlobeView {
   }
 
   // ---------- world state ----------
+  /** The era whose drawings the unit tokens use. */
+  private era: EraId = 'medieval';
+  setEra(id: EraId) { if (id === this.era) return; this.era = id; this.buildUnits(); }
   /** The player's own nation, drawn with a bold frontier, marked tokens and a name pill. */
   mine = -1;
   setMine(id: number) { this.mine = id; if (this.lastWorld) this.setWorld(...this.lastWorld); }
@@ -374,10 +380,10 @@ export class GlobeView {
     this.anim = null;
     this.buildUnits();
   }
-  setHighlights(targets: number[], selected: number | null, danger: number[] = []) {
+  setHighlights(targets: number[], selected: number | null, extra: number[] = []) {
     this.hiData.fill(0);
     for (const t of targets) this.hiData[t * 4] = 255;
-    for (const d of danger) this.hiData[d * 4 + 3] = 160;
+    for (const d of extra) this.hiData[d * 4 + 3] = 160;
     if (selected !== null) this.hiData[selected * 4 + 1] = 255;
     if (this.hover !== null) {
       const o = this.owner[this.hover];
@@ -386,9 +392,9 @@ export class GlobeView {
     }
     this.hiTex.needsUpdate = true;
     this.mat.uniforms.uAnyHi.value = targets.length ? 1 : 0;
-    this.lastHi = { targets, selected, danger };
+    this.lastHi = { targets, selected, extra };
   }
-  private lastHi = { targets: [] as number[], selected: null as number | null, danger: [] as number[] };
+  private lastHi = { targets: [] as number[], selected: null as number | null, extra: [] as number[] };
   setArrows(arrows: Arrow[]) { this.arrows = arrows; this.buildArrows(); }
   setFlat(flat: boolean) {
     if (flat === this.flat) return;
@@ -429,28 +435,23 @@ export class GlobeView {
   private flyZ = 1.6;
   setAutoRotate(v: boolean) { this.controls.autoRotate = v; }
 
-  /** Animate units from `before` positions to the current set (replay). */
-  animateFrom(before: Unit[], ms = 1600) {
+  /** Animate units from `before` positions to the current set (replay). moves: who actually went where, retreats included. */
+  animateFrom(before: Unit[], moves: { from: number; to: number }[] = [], ms = 1600) {
     const from = new Map<Unit, THREE.Vector3>();
-    const pool = before.slice();
+    const came = new Map(moves.map((m) => [m.to, m.from]));
+    const was = new Map(before.map((u) => [u.region, u]));
     for (const u of this.units) {
-      let i = pool.findIndex((b) => b.nation === u.nation && b.type === u.type && b.region === u.region);
-      if (i < 0) i = pool.findIndex((b) => b.nation === u.nation && b.type === u.type && this.map.regions[b.region].adj.includes(u.region));
-      if (i >= 0) { from.set(u, this.pos(pool[i].region, 0.004)); pool.splice(i, 1); }
+      const start = came.get(u.region) ?? u.region;
+      if (was.get(start)?.nation === u.nation) from.set(u, this.pos(start, 0.004));
     }
     this.anim = { from, t0: performance.now(), ms };
   }
 
   // ---------- meshes ----------
   private geo = {
-    legion: (() => { const g = new THREE.CylinderGeometry(0.011, 0.013, 0.007, 20); g.translate(0, 0.0035, 0); return g; })(),
-    legionTop: (() => { const g = new THREE.CylinderGeometry(0.005, 0.006, 0.008, 16); g.translate(0, 0.011, 0); return g; })(),
-    hull: (() => { const s = new THREE.Shape(); s.moveTo(-0.016, 0); s.lineTo(0.016, 0); s.lineTo(0.011, -0.006); s.lineTo(-0.011, -0.006); s.closePath();
-      const g = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false }); g.translate(0, 0.006, -0.004); return g; })(),
-    sail: (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.009, 0); s.lineTo(0, 0.016); s.closePath();
-      const g = new THREE.ShapeGeometry(s); g.translate(-0.003, 0.007, 0); return g; })(),
-    tower: (() => { const g = new THREE.CylinderGeometry(0.006, 0.008, 0.012, 6); g.translate(0, 0.006, 0); return g; })(),
     ring: new THREE.RingGeometry(0.0075, 0.0105, 24),
+    hold: new THREE.RingGeometry(0.021, 0.027, 40),
+    ping: new THREE.RingGeometry(0.026, 0.031, 48),
   };
   private mats = new Map<string, THREE.Material>();
   private matFor(color: string, kind: 'solid' | 'flat' = 'solid') {
@@ -476,63 +477,73 @@ export class GlobeView {
     }
   }
   private spriteCache = new Map<string, THREE.SpriteMaterial>();
-  private tokenMat(kind: 'legion' | 'fleet' | 'garrison', color: string, mine = false) {
-    const k = kind + color + (mine ? '!' : '');
+  private tokenMat(key: string, domain: Domain | null, art: Layer[], color: string, mine = false) {
+    const k = `${key}${color}${mine ? '!' : ''}`;
     const hit = this.spriteCache.get(k);
     if (hit) return hit;
     const c = document.createElement('canvas');
-    c.width = c.height = 192;
+    c.width = c.height = 256;
     const x = c.getContext('2d')!;
-    x.scale(2, 2);
-    x.lineJoin = 'round'; x.lineCap = 'round';
-    const ink = '#16202b', paper = '#ffffff';
-    if (mine) {
-      x.strokeStyle = '#c2933a'; x.lineWidth = 4;
-      x.beginPath(); x.arc(48, 47, 44, 0, Math.PI * 2); x.stroke();
+    // 64 x 64 drawing grid, with room around it for the player's gold rim and the counter's thick edge
+    x.scale(256 / 76, 256 / 76);
+    x.translate(6, 4);
+    x.lineJoin = 'round';
+    if (domain) {
+      const chip = new Path2D(CHIP[domain]);
+      if (mine) {
+        x.strokeStyle = INK; x.lineWidth = 12; x.stroke(chip);
+        x.strokeStyle = '#fad266'; x.lineWidth = 8; x.stroke(chip);
+      }
+      x.save(); x.translate(0, 4); x.fillStyle = INK; x.strokeStyle = INK; x.lineWidth = 3; x.fill(chip); x.stroke(chip); x.restore();
+      x.fillStyle = color; x.fill(chip); x.strokeStyle = INK; x.lineWidth = 3; x.stroke(chip);
+      x.translate(6.7, 6.7); x.scale(0.79, 0.79);
     }
-    if (kind === 'legion') {
-      x.beginPath();
-      x.moveTo(48, 8); x.lineTo(78, 18); x.lineTo(78, 44); x.bezierCurveTo(78, 64, 64, 76, 48, 84); x.bezierCurveTo(32, 76, 18, 64, 18, 44); x.lineTo(18, 18); x.closePath();
-      x.fillStyle = color; x.fill(); x.lineWidth = 5; x.strokeStyle = ink; x.stroke();
-      x.strokeStyle = paper; x.lineWidth = 6;
-      x.beginPath(); x.moveTo(48, 22); x.lineTo(48, 66); x.moveTo(32, 38); x.lineTo(64, 38); x.stroke();
-    } else if (kind === 'fleet') {
-      x.beginPath(); x.arc(48, 46, 34, 0, Math.PI * 2); x.fillStyle = color; x.fill(); x.lineWidth = 5; x.strokeStyle = ink; x.stroke();
-      x.fillStyle = paper; x.strokeStyle = ink; x.lineWidth = 2.5;
-      x.beginPath(); x.moveTo(26, 52); x.lineTo(70, 52); x.lineTo(62, 64); x.lineTo(34, 64); x.closePath(); x.fill(); x.stroke();
-      x.beginPath(); x.moveTo(48, 50); x.lineTo(48, 22); x.lineTo(64, 46); x.closePath(); x.fill(); x.stroke();
-      x.beginPath(); x.moveTo(45, 26); x.lineTo(32, 46); x.lineTo(45, 46); x.closePath(); x.fill(); x.stroke();
-    } else {
-      x.fillStyle = color; x.strokeStyle = ink; x.lineWidth = 4;
-      x.beginPath(); x.moveTo(28, 82); x.lineTo(30, 30); x.lineTo(26, 30); x.lineTo(26, 16); x.lineTo(36, 16); x.lineTo(36, 22); x.lineTo(44, 22); x.lineTo(44, 16); x.lineTo(52, 16); x.lineTo(52, 22); x.lineTo(60, 22); x.lineTo(60, 16); x.lineTo(70, 16); x.lineTo(70, 30); x.lineTo(66, 30); x.lineTo(68, 82); x.closePath();
-      x.fill(); x.stroke();
-      x.fillStyle = ink; x.fillRect(43, 60, 10, 22);
-    }
+    paintArt(x, art);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 4;
-    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    // drawn over the globe's curve; tokens on the far side are hidden in the frame loop
+    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false });
     this.spriteCache.set(k, m);
     return m;
   }
   private buildUnits() {
     this.unitGroup.clear();
+    const era = eraById(this.era);
     for (const u of this.units) {
-      const kind = u.nation === 0 ? 'garrison' : u.type;
-      const col = u.nation === 0 ? '#c9ced3' : this.colors.get(u.nation) || '#777';
-      const sp = new THREE.Sprite(this.tokenMat(kind, col, u.nation === this.mine && this.mine > 0));
-      sp.center.set(0.5, 0.1);
+      const free = u.nation === 0, spec = specOf(era, u);
+      const mat = free ? this.tokenMat('garrison', null, GARRISON, '')
+        : this.tokenMat(`${era.id}:${spec.id}`, domainOf(spec), artFor(era.id, spec.id), this.colors.get(u.nation) || '#777777', u.nation === this.mine && this.mine > 0);
+      const sp = new THREE.Sprite(mat);
+      sp.center.set(0.5, 0.08);
       sp.userData.unit = u;
-      sp.renderOrder = 2;
+      sp.renderOrder = 4;
       sp.position.copy(this.pos(u.region, 0.002));
       this.unitGroup.add(sp);
     }
   }
+  // ---------- touch feedback ----------
+  private hops = new Map<number, number>();
+  /** The token in this region hops, as if picked up and put down. */
+  hop(region: number) { if (!this.motion.matches) this.hops.set(region, performance.now()); }
+  private pings: { ring: THREE.Mesh; t0: number }[] = [];
+  /** A flat ring opens where the map was clicked. */
+  ping(region: number, color = '#ffffff') {
+    if (this.motion.matches) return;
+    const ring = new THREE.Mesh(this.geo.ping, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthTest: false }));
+    const p = this.pos(region, 0.003);
+    ring.position.copy(p); ring.lookAt(p.clone().add(this.normal(p)));
+    ring.renderOrder = 3; ring.scale.setScalar(0.001);
+    this.scene.add(ring);
+    this.pings.push({ ring, t0: performance.now() });
+  }
+  private rimMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide });
   private buildArrows() {
     this.arrowGroup.clear();
     for (const a of this.arrows) {
       if (a.kind === 'hold') {
-        const m = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.024, 32), this.matFor(a.color, 'flat'));
+        const m = new THREE.Mesh(this.geo.hold, this.matFor(a.color, 'flat'));
+        m.userData.hold = true;
         const p = this.pos(a.from, 0.003); m.position.copy(p); m.lookAt(p.clone().add(this.normal(p)));
         this.arrowGroup.add(m);
         continue;
@@ -549,12 +560,14 @@ export class GlobeView {
       const N = 24;
       for (let i = 0; i <= N; i++) pts.push(this.arcPoint(sP, endP, i / N, a.kind === 'move' ? 0.025 : 0.018));
       const curve = new THREE.CatmullRomCurve3(pts);
-      const radius = a.kind === 'move' ? 0.0028 : 0.0016;
+      const radius = a.kind === 'move' ? 0.003 : 0.002;
       const col = a.failed ? '#7a2e2a' : a.color;
       const mat = this.matFor(col, 'flat') as THREE.MeshBasicMaterial;
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, radius, 6, false), mat);
       if (a.faint) { tube.material = mat.clone(); (tube.material as THREE.MeshBasicMaterial).opacity = 0.45; }
       this.arrowGroup.add(tube);
+      // a white rim (the back faces of a slightly thicker tube) keeps every arrow readable on any terrain
+      if (!a.faint) this.arrowGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, radius + 0.0012, 6, false), this.rimMat));
       if (a.kind === 'move' || a.kind === 'convoy') {
         const end = pts[pts.length - 1], prev = pts[pts.length - 3];
         const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 3.2, radius * 8, 12), mat);
@@ -599,7 +612,7 @@ export class GlobeView {
       const r = this.pick(e.clientX, e.clientY);
       if (r !== this.hover) {
         this.hover = r;
-        this.setHighlights(this.lastHi.targets, this.lastHi.selected, this.lastHi.danger);
+        this.setHighlights(this.lastHi.targets, this.lastHi.selected, this.lastHi.extra);
       }
       const rect = c.getBoundingClientRect();
       this.onHover(r, e.clientX - rect.left, e.clientY - rect.top);
@@ -640,6 +653,14 @@ export class GlobeView {
     this.camera.updateProjectionMatrix();
     this.labelDirty = true;
   }
+  private tokenSize = 0.05;
+  /** True when a point on the surface is on the side facing the camera. */
+  private faces(p: THREE.Vector3) { return this.flat || p.clone().normalize().dot(this.camera.position.clone().sub(p).normalize()) > 0.12; }
+  /** On-screen size of a token standing at the middle of the view, in CSS pixels. */
+  private tokenPx() {
+    const d = this.flat ? this.camera.position.z : this.camera.position.length() - 1;
+    return (this.tokenSize * this.el.clientHeight) / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * d);
+  }
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     if (!this.visible) return;
@@ -669,7 +690,7 @@ export class GlobeView {
         const from = this.anim.from.get(u);
         const to = this.pos(u.region, 0.002);
         if (from) g.position.copy(this.arcPoint(from, to, e, from.distanceTo(to) > 0.001 ? 0.02 : 0));
-        g.visible = k > 0.85 || !!from;
+        g.userData.waiting = k <= 0.85 && !from;
       }
       if (k >= 1) this.anim = null;
     }
@@ -678,8 +699,30 @@ export class GlobeView {
     this.mat.uniforms.uDetail.value = dist < 2.2 ? 1 : 0;
     // keep tokens readable at any zoom
     const s = this.flat ? Math.max(0.45, Math.min(1.3, dist / 2.2)) : Math.max(0.55, Math.min(1.2, (dist - 1) * 0.6));
-    const tok = (this.flat ? 0.05 : 0.042) * s;
-    this.unitGroup.children.forEach((c) => { const un = (c.userData.unit as Unit).nation; const k = un === 0 ? 0.72 : un === this.mine ? 1.12 : 1; c.scale.set(tok * k, tok * k, 1); });
+    const tok = this.tokenSize = (this.flat ? 0.07 : 0.062) * s;
+    const now = performance.now();
+    for (const c of this.unitGroup.children) {
+      const u = c.userData.unit as Unit;
+      const k = u.nation === 0 ? 0.66 : u.nation === this.mine ? 1.08 : 1;
+      let lift = 0, squash = 1;
+      const t0 = this.hops.get(u.region);
+      if (t0 !== undefined) {
+        const h = (now - t0) / 280;
+        if (h >= 1) this.hops.delete(u.region);
+        else { lift = Math.sin(Math.PI * h) * 0.32; squash = h > 0.8 ? 1 - Math.sin(Math.PI * (h - 0.8) / 0.2) * 0.14 : 1; }
+      }
+      c.scale.set(tok * k * (2 - squash), tok * k * squash, 1);
+      (c as THREE.Sprite).center.y = 0.08 - lift;
+      c.visible = (!this.anim || !c.userData.waiting) && this.faces(c.position);
+    }
+    this.arrowGroup.children.forEach((c) => { if (c.userData.hold) c.scale.setScalar(s); });
+    this.pings = this.pings.filter(({ ring, t0 }) => {
+      const k = (now - t0) / 420;
+      if (k >= 1) { this.scene.remove(ring); (ring.material as THREE.Material).dispose(); return false; }
+      ring.scale.setScalar(s * (0.35 + 1.15 * (1 - Math.pow(1 - k, 3))));
+      (ring.material as THREE.MeshBasicMaterial).opacity = 1 - k * k;
+      return true;
+    });
     this.markerGroup.children.forEach((c) => c.scale.setScalar(s));
     this.controls.rotateSpeed = this.flat ? 0.5 : Math.max(0.08, Math.min(0.6, (dist - 1) * 0.35));
     this.renderer.render(this.scene, this.camera);
@@ -697,7 +740,9 @@ export class GlobeView {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 13px system-ui';
+    ctx.font = '800 13px "Sofia Sans Variable", system-ui';
+    const half = this.tokenPx() * 0.42;
+    const held = new Set(this.unitGroup.visible ? this.units.map((u) => u.region) : []);
     function badge(x: number, y: number, color: string, text: string) {
       ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2);
       ctx.fillStyle = color; ctx.fill();
@@ -713,18 +758,18 @@ export class GlobeView {
     for (const id of this.overlay?.unordered ?? []) {
       const p = point(id);
       if (!p) continue;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
-      ctx.lineWidth = 5; ctx.strokeStyle = 'white'; ctx.stroke();
-      ctx.lineWidth = 3; ctx.strokeStyle = '#d55c00'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y - half, half * 1.7, 0, Math.PI * 2);
+      ctx.lineWidth = 7; ctx.strokeStyle = 'white'; ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeStyle = '#d3432c'; ctx.stroke();
     }
     for (const n of this.nations) {
       if (n.capital == null || this.overlay?.layer === 'terrain') continue;
       const p = point(n.capital);
-      if (p) badge(p.x - 12, p.y - 12, '#815000', '★');
+      if (p) badge(p.x - (held.has(n.capital) ? half * 1.25 : 0), p.y - (held.has(n.capital) ? half * 1.75 : 0), INK, '★');
     }
     for (const [id, pin] of Object.entries(this.overlay?.pins ?? {})) {
       const p = point(+id);
-      if (p) badge(p.x + 12, p.y - 12, '#2546c0', pin === 'Danger' ? '!' : pin[0]);
+      if (p) badge(p.x + (held.has(+id) ? half * 1.25 : 0), p.y - (held.has(+id) ? half * 1.75 : 0), '#2158b0', pin === 'Danger' ? '!' : pin[0]);
     }
     ctx.restore();
   }
@@ -745,7 +790,7 @@ export class GlobeView {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round'; ctx.miterLimit = 2;
     // White halo under dark type keeps every name readable on land, sea and nation colours alike.
-    const SANS = '"Manrope Variable", "Segoe UI", system-ui, sans-serif';
+    const SANS = '"Sofia Sans Variable", "Segoe UI", system-ui, sans-serif';
     const SERIF = SANS;
     const draw = (text: string, x: number, y: number, font: string, color: string, spacing: number, halo = 'rgba(255,255,255,0.92)') => {
       ctx.font = font;
@@ -766,9 +811,9 @@ export class GlobeView {
         if (!nat?.name) continue;
         if (id === this.mine) {
           ctx.font = `700 13px ${SANS}`; (ctx as any).letterSpacing = '0.2px';
-          const w = ctx.measureText(nat.name).width + 22, h = 24;
-          if (!fits(s.x - w / 2, s.y - 30 - h / 2, w, h)) continue;
-          s.y -= 30; // sit above the capital's token, not on it
+          const w = ctx.measureText(nat.name).width + 22, h = 24, lift = this.tokenPx() + 14;
+          if (!fits(s.x - w / 2, s.y - lift - h / 2, w, h)) continue;
+          s.y -= lift; // sit above the capital's token, not on it
           ctx.fillStyle = '#16202b'; ctx.beginPath(); (ctx as any).roundRect(s.x - w / 2, s.y - h / 2, w, h, 12); ctx.fill();
           ctx.beginPath(); ctx.moveTo(s.x - 5, s.y + h / 2 - 0.5); ctx.lineTo(s.x + 5, s.y + h / 2 - 0.5); ctx.lineTo(s.x, s.y + h / 2 + 5); ctx.fill();
           ctx.fillStyle = nat.color; ctx.beginPath(); ctx.arc(s.x - w / 2 + 11, s.y, 4, 0, Math.PI * 2); ctx.fill();

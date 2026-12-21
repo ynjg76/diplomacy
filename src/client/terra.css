@@ -1,0 +1,449 @@
+/* The look of Terra: flat fills in the globe's colours, meeting along inked borders.
+   Things you can press are counters with a thick edge, and go down when pressed. Everything else lies flat. */
+
+body h1, body h2, body h3, body h4, .directory h1, .game :is(h2,h3,h4), .found h3, .page .chapter h2, .manual-head h1, .game .op-head h3 {
+  font-family:var(--serif);
+  font-weight:800;
+  letter-spacing:-.012em;
+  line-height:1.1;
+  text-wrap:balance;
+}
+time {font-variant-numeric:tabular-nums}
+.token {display:block;flex:none;overflow:visible}
+.eyebrow {font:600 1rem/1.3 var(--sans);color:var(--ink-2)}
+
+/* ---------- counters: every button ---------- */
+body .btn, body .btn.small, body .btn.big, body .ready, .lobby .playDock button {
+  --face:var(--paper);
+  --edge:var(--rule-2);
+  position:relative;
+  background:var(--face);
+  color:var(--ink);
+  border:1.5px solid var(--line);
+  border-radius:var(--r-md);
+  box-shadow:0 4px 0 -0px var(--edge), 0 4px 0 1.5px var(--line);
+  margin-bottom:5px;
+  font-family:var(--serif);
+  font-weight:700;
+  letter-spacing:0;
+  scale:none;
+  transition:transform .26s var(--spring), box-shadow .26s var(--spring), background-color .15s;
+}
+body .btn.small {border-radius:var(--r-sm);font-size:.94rem}
+body .btn.big {font-size:1.32rem;padding:1rem 2rem;border-radius:var(--r-lg)}
+body .btn:hover, body .ready:hover {--face:var(--paper-2);background:var(--face);border-color:var(--line);color:var(--ink);transform:translateY(-1px);box-shadow:0 5px 0 0 var(--edge),0 5px 0 1.5px var(--line)}
+body .btn:active:not(:disabled), body .ready:active, .lobby .playDock button:active {
+  transform:translateY(4px);
+  box-shadow:0 0 0 0 var(--edge),0 0 0 1.5px transparent;
+  transition-duration:.035s;
+  scale:none;
+}
+body .btn.primary, body .btn.primary:hover {--face:var(--sea);--edge:var(--sea-2);color:var(--on-sea);background:var(--face)}
+body .btn.primary:hover {--face:color-mix(in srgb,var(--sea) 88%,white)}
+body .btn.danger, body .btn.danger:hover, body .ready, body .ready:hover {--face:#c23a24;--edge:#8f2615;color:#fff;background:var(--face)}
+body .ready:hover, body .btn.danger:hover {--face:#cf4a33}
+body .btn.ghost {--edge:transparent;box-shadow:none;border-color:var(--rule-2);margin-bottom:0;background:transparent}
+body .btn.ghost:hover {background:var(--paper-2);border-color:var(--line);transform:none;box-shadow:none}
+body .btn.ghost:active:not(:disabled) {transform:translateY(1px);background:var(--pick);color:#16202b}
+body .btn:disabled {opacity:1;color:var(--ink-3);background:var(--paper-2);border-color:var(--rule-2);box-shadow:none;transform:none}
+:is(.btn,button,input,a,select,textarea,summary):focus-visible {outline:3px solid var(--rust);outline-offset:3px}
+
+/* flat choices: they sink a touch, and fill yellow when picked */
+:is(.setup .era,.choices button,.found .culture,.found .spot,.ocard,.railtabs button,.channels button,.seg button,.maptools button,.tabs button,.eraRow button,.leaders button,.swatch) {
+  transition:transform .22s var(--spring),background-color .12s;
+}
+:is(.setup .era,.choices button,.found .culture,.found .spot,.channels button,.maptools button,.eraRow button,.leaders button,.swatch):active {transform:scale(.97);transition-duration:.035s;scale:none}
+.setup .era, .choices button, .found :is(.culture,.spot) {border:1.5px solid var(--rule-2);border-radius:var(--r-md)}
+.setup .era:hover, .choices button:hover, .found :is(.culture,.spot):hover {border-color:var(--line);background:var(--paper-2)}
+.setup .era.on, .choices button.on, .found :is(.culture,.spot).on {border-color:var(--line);background:var(--sea-wash);box-shadow:inset 0 0 0 1.5px var(--line)}
+.setup .era.on .token, .choices button.on b {animation:settle .3s var(--spring)}
+.setup .era.on .token:nth-child(2) {animation-delay:.04s}
+.setup .era.on .token:nth-child(3) {animation-delay:.08s}
+.setup .era.on .token:nth-child(4) {animation-delay:.12s}
+.setup .era b, .choices b, .found :is(.culture,.spot) b {font:750 1.1rem/1.2 var(--serif)!important;letter-spacing:0}
+.setup .era small, .choices small, .culture small {font-size:.94rem;color:var(--ink-2)}
+.setup .era .years {font-size:.94rem;color:var(--ink-2)}
+.eraicons {gap:3px;margin-bottom:6px}
+.setup .stepno, .found .step .n {background:var(--pick);color:#16202b;border:1.5px solid var(--line);border-radius:50%;font:750 15px var(--serif);width:29px;height:29px}
+.setup .unitlist {gap:12px}
+.unitlist li {grid-template-columns:46px 1fr;gap:12px;align-items:center;font-size:1rem}
+.unitlist small, .rulelist small {font-size:.9rem}
+.unitlist li.off, .rulelist li.off {opacity:.5}
+.eraBriefing {border:0;background:var(--paper-2);border-radius:var(--r-lg)}
+.mappreview canvas, .shapeCycler canvas {border:1.5px solid var(--line);border-radius:var(--r-lg);background:#2a62b4}
+input, select, textarea {border:1.5px solid var(--rule-2);border-radius:var(--r-sm)}
+input:focus, select:focus, textarea:focus {border-color:var(--line);box-shadow:0 0 0 3px var(--pick)}
+.swatch {border-radius:var(--r-sm)}
+@keyframes settle {from{transform:translateY(-7px)}}
+@keyframes stamp {0%{transform:scale(1.7) rotate(-14deg);opacity:0}60%{transform:scale(.92) rotate(3deg);opacity:1}}
+@keyframes fillIn {from{background-size:0 100%}}
+
+/* ---------- masthead ---------- */
+.mast, .lobby {--margin:max(4.5%,(100% - 1240px)/2)}
+.mast {
+  position:relative;z-index:40;display:flex;align-items:center;gap:clamp(24px,4vw,56px);
+  height:76px;padding-inline:var(--margin);background:var(--sky);font:650 1.06rem var(--serif);
+}
+.mast:not(:has(+ .lobby)) {border-bottom:1.5px solid var(--line)}
+.mast a {text-decoration:none;color:var(--ink)}
+.wordmark {display:flex;align-items:center;gap:10px;font-size:1.75rem;font-weight:850}
+.mast nav {display:flex;gap:6px}
+.mast nav a {padding:8px 13px;border-radius:var(--r-sm)}
+.mast nav a:hover {background:color-mix(in srgb,var(--paper) 55%,transparent)}
+.mast nav a[aria-current] {background:var(--paper)}
+.account {display:flex;align-items:center;gap:18px;margin-left:auto}
+.mast button {background:none;border:0;padding:8px;color:inherit;line-height:0;cursor:pointer}
+.menuSwitch {display:none}
+.mast .btn, .mast .btn:hover {font-size:1.05rem;margin-bottom:0;color:var(--on-sea)}
+
+/* ---------- lobby ---------- */
+.lobby {padding-bottom:0;overflow:clip}
+.match {position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);align-items:center;gap:3%;padding:8px var(--margin) 88px;background:var(--sky)}
+.launch {grid-area:1/1}
+.planet {grid-area:1/2;margin-right:-9%}
+.sphere {position:relative;width:100%;max-width:720px;aspect-ratio:1;margin:auto}
+.atlasPreview {position:absolute;inset:5%;width:90%;height:90%;touch-action:none;cursor:grab;border-radius:50%}
+.mapLegend {display:flex;justify-content:center;align-items:center;gap:4px 12px;flex-wrap:wrap;min-height:44px;color:var(--ink-2)}
+.mapLegend button {display:grid;place-items:center;min-width:38px;min-height:38px;border-radius:50%;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)}
+.mapLegend button:active {background:var(--pick)}
+.mapLegend button:not(:first-child) {border-radius:var(--r-sm);padding:0 12px}
+.launch h1 {font-size:clamp(4rem,8.6vw,8.2rem);font-weight:900;line-height:.92;letter-spacing:-.035em;margin:0 0 0 -.04em}
+.launch p {font-size:1.32rem;line-height:1.42;max-width:33ch;margin:22px 0 28px;text-wrap:pretty}
+.lobby .launchPlay {width:max-content;min-width:260px;max-width:100%;justify-content:center}
+.launchLinks {display:flex;gap:26px;margin-top:20px}
+.launchLinks :is(a,button) {font:650 1.08rem var(--serif);color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;min-height:42px;display:flex;align-items:center}
+.launchLinks :is(a,button):hover {text-decoration-color:var(--rust)}
+.launch .turnLine {font-size:1.06rem;margin:12px 0 0;max-width:none;color:var(--ink-2)}
+.turnLine time {font-weight:750;color:var(--ink)}
+
+/* Leading nations stand side by side in their own colours, like neighbours on the map. */
+.dispatches {position:relative;z-index:1;margin-top:-62px;padding-inline:var(--margin);background:linear-gradient(var(--sky) 50%,var(--sand) 50%)}
+.dispatches h2 {font-size:1.45rem;margin:0 0 10px}
+.leaders {display:flex;background:var(--line);padding:2px;gap:0;border-radius:var(--r-lg);overflow:hidden}
+.lobby .leaders button {
+  --slant:16px;
+  flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;
+  padding:20px 14px 20px 30px;margin-left:-14px;
+  background:color-mix(in srgb,var(--nc) 86%,#16202b);color:#fff;
+}
+.lobby .leaders button:nth-child(even) {clip-path:polygon(var(--slant) 0,calc(100% - var(--slant)) 0,100% 100%,0 100%)}
+.lobby .leaders button:nth-child(odd) {clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}
+.lobby .leaders button:first-child {margin-left:0;padding-left:18px;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,0 100%)}
+.lobby .leaders button:last-child:nth-child(odd):not(:first-child) {clip-path:polygon(0 0,100% 0,100% 100%,var(--slant) 100%)}
+.lobby .leaders button:only-child {clip-path:none}
+.lobby .leaders button:last-child:nth-child(even) {clip-path:polygon(var(--slant) 0,100% 0,100% 100%,0 100%)}
+.lobby .leaders button:hover:enabled {background:color-mix(in srgb,var(--nc) 94%,#fff)}
+.leaders svg {width:46px;height:auto;outline:2px solid #fff;border-radius:2px}
+.leaders span {font-size:.95rem;line-height:1.25;overflow-wrap:anywhere}
+.leaders b {display:block;font:750 1.25rem/1.15 var(--serif)}
+
+/* Bands of land, each meeting the next along an inked border. */
+.band {--ground:var(--paper);position:relative;padding:76px var(--margin) 128px;background:var(--ground)}
+.border {position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:56px;overflow:visible;pointer-events:none}
+.border .land {fill:var(--ground)}
+.border .ink {fill:none;stroke:var(--line);stroke-width:2.5px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.band > h2, .lessonTitle h2, .builder h2 {font-size:clamp(2rem,3.7vw,3.3rem);margin:0 0 12px;max-width:21ch}
+.band .lead, .builderMap > p {font-size:1.2rem;line-height:1.5;max-width:54ch;margin:0;color:var(--ink-2)}
+.eraShow {--ground:var(--sand);padding-top:58px}
+.eraShow > .border {display:none}
+.dayCycle {--ground:var(--plain)}
+.training {--ground:var(--paper);border:0}
+.builder {--ground:var(--sky)}
+
+.eraRow {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin-top:36px;background:var(--line);gap:2px;padding:2px 2px 0;border-radius:var(--r-lg) var(--r-lg) 0 0;overflow:hidden}
+.lobby .eraRow button {display:grid;justify-items:start;align-content:start;gap:2px;padding:14px 10px 16px 14px;background:var(--ground);color:#16202b;text-align:left}
+.eraRow b {font:750 1.12rem/1.15 var(--serif);margin-top:9px}
+.eraRow small {font-size:.92rem;line-height:1.2}
+.eraRow button:not([aria-selected=true]) {background:color-mix(in srgb,var(--ground) 82%,#16202b 6%)}
+.eraRow button:hover .token {transform:translateY(-5px)}
+.eraRow .token {transition:transform .25s var(--spring)}
+.eraRow button[aria-selected=true] .token {animation:drop .4s var(--spring)}
+.eraRow button:focus-visible {outline-offset:-6px}
+.eraPanel {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,72px);padding:36px;background:var(--ground);color:#16202b;border:2px solid var(--line);border-radius:0 0 var(--r-lg) var(--r-lg)}
+.eraRow:has(button[aria-selected=true]) + .eraPanel {border-top:0}
+.eraIntro h3 {font-size:clamp(1.5rem,2.3vw,2.05rem);margin:0 0 16px}
+.eraIntro p {margin:0 0 12px;line-height:1.5;max-width:60ch}
+.eraIntro .eraRule {margin-top:16px;padding-top:14px;border-top:1.5px solid #16202b}
+.eraUnits {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:24px 26px;align-content:start}
+.eraUnits li {display:flex;gap:14px;align-items:start}
+.eraUnits b {display:block;font:750 1.15rem/1.2 var(--serif);margin:4px 0 2px}
+.eraUnits small {display:block;font-size:.98rem;line-height:1.35}
+@keyframes drop {from{transform:translateY(-22px) rotate(-7deg)}}
+
+.dayCycle ol {list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;counter-reset:day}
+.dayCycle li {position:relative;padding:4px 30px 8px 24px;border-left:2.5px solid var(--line)}
+.dayCycle h3 {font-size:1.5rem;margin:14px 0 6px}
+.dayCycle p {margin:0;line-height:1.5}
+
+.lessonTitle {display:flex;justify-content:space-between;align-items:end;gap:20px}
+.lessonTitle a {color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;font:650 1.08rem var(--serif)}
+.training [role=tablist] {display:inline-flex;gap:0;margin:26px 0;border:1.5px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.lobby .training [role=tab] {padding:11px 22px;border-radius:0;background:var(--paper);font:700 1.05rem var(--serif);transition:background-color .12s}
+.lobby .training [role=tab] + [role=tab] {border-left:1.5px solid var(--line)}
+.lobby .training [role=tab]:hover {background:var(--paper-2)}
+.lobby .training [data-state=active][role=tab] {background:var(--pick);color:#16202b}
+.training h3 {font-size:1.9rem}
+.training p {font-size:1.14rem;line-height:1.5}
+.practice {height:340px;border:2px solid var(--line);border-radius:var(--r-lg);background:#d0e3b7}
+.practice .ground {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.practice .ground path {stroke:#16202b;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.practice .tile {background:none;border:0;border-radius:0;color:#16202b}
+.practice .tile small {font:700 .98rem var(--sans);color:#16202b}
+.origin .token {animation:bounceBack 1.45s .4s both}
+.scenario1 .origin .token, .scenario3 .origin .token {animation:advance 1.35s .35s both}
+.scenario1 .fort .token {animation:retreat .5s 1.15s forwards}
+.practice .ally {animation:none}
+.practice .ally .token {animation:drop .4s var(--spring) both}
+.practice .rival {animation:none}
+.practice .rival .token {animation:divert .8s .2s both}
+.scenario2 .ally {animation:cut .6s .8s forwards}
+.result strong {font:750 1.2rem var(--serif);color:var(--ink);background:linear-gradient(var(--pick),var(--pick)) left/100% 100% no-repeat;padding:5px 11px;animation:fillIn .4s 1.2s var(--ease-out) both}
+.night .result strong {color:#16202b}
+.result button {border-radius:var(--r-sm);font:650 1rem var(--serif)}
+.result button:active svg {rotate:-90deg}
+.result button svg {transition:rotate .25s var(--spring)}
+
+.builder {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(30px,6vw,80px);align-items:start;padding-bottom:110px}
+.shapeCycler {margin:26px 0 0}
+.shapeCycler canvas {display:block;width:100%;height:auto}
+.shapeCycler figcaption {display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.lobby .shapeCycler button {padding:8px 15px;border:1.5px solid var(--line);border-radius:var(--r-sm);background:var(--paper);font:650 1rem var(--serif)}
+.lobby .shapeCycler button.on {background:var(--pick);color:#16202b}
+.lobby .shapeCycler button:active {transform:translateY(1px)}
+.builderSide {display:grid;gap:26px}
+.builderSide h3 {font-size:1.4rem;margin:0 0 10px}
+.sizeRow {display:grid;grid-template-columns:170px minmax(0,1fr) 84px;gap:14px;align-items:center;padding:7px 0}
+.sizeRow b, .level b {display:block;font:700 1.08rem/1.2 var(--serif)}
+.sizeRow small, .level small {display:block;font-size:.97rem;color:var(--ink-2);line-height:1.35}
+.sizeRow .bar {height:18px;border:1.5px solid var(--line);border-radius:4px;background:var(--paper);overflow:hidden}
+.sizeRow .bar span {display:block;height:100%;width:calc(var(--w)*100%);background:var(--leaf);border-right:1.5px solid var(--line);transform-origin:left;transform:scaleX(0);transition:transform .6s var(--ease-out) calc(var(--k)*70ms)}
+.builder[data-seen] .sizeRow .bar span {transform:none}
+.sizeRow .n {font-weight:700;text-align:right}
+.level {display:flex;gap:14px;padding:7px 0}
+.pips {display:flex;gap:3px;padding-top:3px}
+.pips i {width:11px;height:19px;border:1.5px solid var(--line);border-radius:3px;background:var(--paper)}
+.pips i.full {background:var(--pick)}
+.builderSide .extras, .builderSide .hint {margin:6px 0 0;font-size:1.02rem;color:var(--ink-2)}
+.builderSide .btn {justify-self:start}
+
+.playDock {background:var(--paper);border:1.5px solid var(--line);border-radius:var(--r-lg);box-shadow:none;padding:9px 9px 5px 9px;transition:transform .28s var(--ease-out),visibility .28s}
+.lobby .playDock button {background:var(--paper);border-radius:var(--r-md)}
+.playDock a {position:relative;background:var(--sea);color:var(--on-sea);border:1.5px solid var(--line);border-radius:var(--r-md);box-shadow:0 4px 0 0 var(--sea-2),0 4px 0 1.5px var(--line);margin-bottom:5px;font:700 1.05rem var(--serif);transition:transform .26s var(--spring),box-shadow .26s var(--spring)}
+.playDock a:active {transform:translateY(4px);box-shadow:none;scale:none;transition-duration:.035s}
+.playDock span {font-size:.94rem}
+.playDock time {font:750 1rem var(--sans)}
+
+/* ---------- pages ---------- */
+.authwrap {background:var(--sky);min-height:calc(100dvh - 76px)}
+.authwrap .authcard {border:1.5px solid var(--line);box-shadow:none}
+.authcard .tabs {background:none;border:1.5px solid var(--line);padding:0;overflow:hidden}
+.authcard .tabs button {border-radius:0;font:700 1.05rem var(--serif);margin:0}
+.authcard .tabs button.on {background:var(--pick);color:#16202b;box-shadow:none}
+.directory article h3 {font-size:1.4rem}
+.directory article, .directory .roomLayout article {border-top:1.5px solid var(--rule)}
+.directory .roomLayout aside form, .createCard {background:var(--paper-2);border-radius:var(--r-lg)}
+.createCard {background:var(--sea-wash)}
+.createCard h3 {font-size:1.35rem}
+.createCard p {font-size:1.02rem}
+.directory form label {font:750 1.2rem var(--serif)}
+.directory .setup label {font:600 1rem var(--sans)}
+.setup h3 {font-size:1.5rem}
+.setup h4 {font:650 1.02rem var(--sans);color:var(--ink-2)}
+.manual .toc button, .manual-drawer .mtabs button {border-radius:var(--r-sm)}
+.manual .toc button.on, .manual-drawer .mtabs button.on {background:var(--pick);color:#16202b}
+.rules p, .rules li, .page .chronicle-day p {font-family:var(--sans)}
+.page .chronicle-day .d {color:var(--ink);font:800 1.5rem var(--serif)}
+.newspaper {columns:auto}
+.model {background:var(--plain);border-radius:var(--r-md);color:var(--ink)}
+.page .card {background:var(--paper-2)}
+.toast {background:#16202b;color:#fff;border-radius:var(--r-md);box-shadow:none;font-weight:600;border:1.5px solid #fff;animation:toastIn .22s var(--ease-out)}
+.pill {border-radius:5px;font-size:.88rem}
+.brief {border:1.5px solid var(--line);box-shadow:none}
+.brief[open] {animation:arrive .22s var(--ease-out)}
+.brief .recordGrid {display:block;margin-bottom:14px}
+.brief .recordGrid > div {display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline;padding:8px 2px;background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;font-size:1rem}
+.brief .recordGrid strong {font:750 1.2rem var(--serif)}
+.brief::backdrop {background:#16202b80}
+.recordGrid div {font-size:.98rem}
+.recordGrid strong {font:800 1.8rem/1.2 var(--serif)}
+.dispatches p {padding-bottom:14px}
+.steps li::before {content:counter(s);background:var(--pick);color:#16202b;border:1.5px solid var(--line);font:750 14px var(--serif)}
+
+/* ---------- the match ---------- */
+.game {font-size:15.5px;grid-template-rows:66px minmax(0,1fr)}
+.game .stagewrap {background:var(--sky)}
+.game .topbar {background:#2158b0;color:#fff;border-bottom:1.5px solid var(--line)}
+.night .game .topbar {background:#0c264b}
+.game .topbar :is(.brand,.who,.switchWorld,.daychip) {color:#fff}
+.game .topbar .brand {font:850 1.6rem var(--serif)}
+.topbar .brand::before {background:#fad266}
+.game .switchWorld {font:600 1.02rem var(--serif)}
+.game .topbar .sep {background:#ffffff55}
+.game .topbar .who b {font:750 1.08rem/1.15 var(--serif);letter-spacing:0}
+.game .topbar .who small {color:#dbe9f8;font-size:.92rem}
+.game .daychip {font:700 1.08rem var(--serif);gap:14px}
+.game .daychip .t {color:#fad266;font:750 1.1rem var(--sans)}
+.game .daychip.urgent {background:none}
+.game .daychip .sealedcount {color:#dbe9f8;border-color:#ffffff55;font:600 .95rem var(--sans)}
+.game .topbar :is(.manualbtn,.settings) {color:#fff;border-color:transparent;font:650 1rem var(--serif)}
+.game .topbar :is(.manualbtn,.settings):is(:hover,[aria-expanded=true]) {background:#ffffff2e;color:#fff}
+.game .topbar .settings:active svg {rotate:60deg}
+.game .topbar .settings svg {transition:rotate .3s var(--spring)}
+.game .topbar :focus-visible {outline-color:#fad266}
+.game .ready, .game .ready[data-incomplete=true] {--face:#c23a24;--edge:#7e1f10;background:var(--face);color:#fff;border-color:var(--line);font:700 1.02rem var(--serif);padding:.42rem 1.05rem}
+.game .ready[data-incomplete=true]:hover {background:#cf4a33}
+.game .ready.on, .game .ready.on:hover {--face:#fad266;background:var(--face);color:#16202b;transform:translateY(4px);box-shadow:none}
+.game .ready.on .seal {animation:stamp .34s var(--ease-out)}
+.game .menu .card {border:1.5px solid var(--line);animation:arrive .18s var(--ease-out)}
+
+.game .rail {border-color:var(--line);border-width:0 1.5px 0 0}
+.game .rail.right {border-width:0 0 0 1.5px}
+.game .railtabs {background:var(--paper-3);gap:0;padding:0;border-bottom:1.5px solid var(--line)}
+.game .railtabs button {font:650 1.03rem var(--serif);color:var(--ink-2);padding-block:14px;border-right:1.5px solid transparent;border-left:1.5px solid transparent}
+.game .railtabs button:hover {background:color-mix(in srgb,var(--paper) 45%,transparent)}
+.game .railtabs button.on {background:var(--paper);color:var(--ink);border-color:var(--line);box-shadow:0 1.5px var(--paper)}
+.game .railtabs button.on:first-child {border-left-color:transparent}
+.game .railtabs button:active {transform:none;padding-top:16px;padding-bottom:12px}
+.game .rail.closed .railtabs {padding:6px 0}
+.game .op-head h3 {font-size:1.65rem}
+.op-head small span {font:750 1.02rem var(--sans);color:var(--ink)}
+.orders-panel .op-head small {font-size:1rem}
+.game .progress {height:12px;border:1.5px solid var(--line);border-radius:4px;background:var(--paper)}
+.game .progress span {background:var(--leaf);border-radius:0;transition:width .35s var(--ease-out)}
+.game .olist {display:block;border-bottom:1.5px solid var(--rule)}
+.game .olist .ocard {padding:11px 40px 11px 8px;gap:12px;align-items:start;border:0;border-top:1.5px solid var(--rule);border-radius:0;background:transparent;box-shadow:none;overflow-wrap:anywhere}
+.game .olist .ocard:hover {background:var(--paper-2)}
+.game .olist .ocard.on {background:var(--sea-wash);border-color:transparent;border-radius:var(--r-md)}
+.game .olist .ocard:active .token {transform:translateY(3px)}
+.game .olist .token {transition:transform .22s var(--spring)}
+.game .olist .ocard.on .token {animation:settle .28s var(--spring)}
+.game .olist .ocard > svg:not(.token) {position:absolute;right:14px;top:50%;translate:0 -50%;color:var(--ink-3)}
+.game .ocard .body b, .game .nationrow b {font:700 1.06rem/1.2 var(--serif);letter-spacing:0}
+.game .ocard .ord {font-size:.98rem;gap:5px;color:var(--ink-2)}
+.game .ocard.set .ord {color:var(--ink);font-weight:650;transform-origin:12px 50%}
+.game .ocard.set .ord .piece {animation:stamp .3s var(--ease-out)}
+.game .ocard .ord svg {color:inherit}
+.game .ocard .outcome, .ocard .owarn {font-size:.93rem;line-height:1.35}
+.ord .piece {border-radius:5px;border:1.5px solid var(--line)}
+.ord-move .piece {background:#d3432c;color:#fff}
+.ord-support .piece {background:#2a8a5a;color:#fff}
+.ord-convoy .piece {background:#2158b0;color:#fff}
+.ord-hold .piece {background:#fad266;color:#16202b}
+.game .unitbadge.idle {background:var(--pick);color:#16202b;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line)}
+
+.game :is(.commandbar,.tourcard,.maptools,.tooltip,.admin-panel,.helpcard,.banner) {border:1.5px solid var(--line);border-radius:var(--r-md);box-shadow:none;background:var(--paper)}
+.game .banner {font:600 1rem/1.4 var(--sans)}
+.game .commandbar {padding:11px 14px;gap:14px;border-radius:var(--r-lg)}
+.game .commandbar.active {animation:rise .2s var(--ease-out)}
+.game .commandbar.active .token {animation:drop .34s var(--spring)}
+.commandbar .what b {font:750 1.14rem/1.2 var(--serif)}
+.commandbar .what small {font-size:1rem}
+.commandbar .stepno {color:var(--rust)}
+.game .commandbar .seg {gap:8px;padding-bottom:5px;background:none;border-radius:0}
+.game .commandbar .seg button {
+  --face:var(--paper);--edge:var(--rule-2);
+  background:var(--face);color:var(--ink);border:1.5px solid var(--line);border-radius:var(--r-md);
+  box-shadow:0 4px 0 0 var(--edge),0 4px 0 1.5px var(--line);font:700 1.02rem var(--serif);padding:7px 11px;
+  transition:transform .26s var(--spring),box-shadow .26s var(--spring);
+}
+.game .commandbar .seg button:hover {background:var(--paper-2);color:var(--ink)}
+.game .commandbar .seg button:active, .game .commandbar .seg button.on {transform:translateY(4px);box-shadow:none;transition-duration:.035s;scale:none}
+.game .commandbar .seg button.on.ord-move {background:#d3432c;color:#fff}
+.game .commandbar .seg button.on.ord-support {background:#247a4f;color:#fff}
+.game .commandbar .seg button.on.ord-convoy {background:#2158b0;color:#fff}
+.game .commandbar .seg button.ord-hold:active {background:#fad266;color:#16202b}
+.game .commandbar .target-picker {font-size:1rem;border-color:var(--line)}
+.game .maptools {padding:0;overflow:hidden auto}
+.game .maptools button {border-radius:0;width:44px;min-height:42px;color:var(--ink)}
+.game .maptools button:hover {background:var(--paper-2);color:var(--ink)}
+.game .maptools button:active svg {transform:scale(.8)}
+.game .maptools button svg {transition:transform .2s var(--spring)}
+.game .maptools [aria-pressed=true], .game .maptools [aria-pressed=true]:hover {background:var(--pick);color:#16202b}
+.game .maptools .div {margin:0;height:1.5px;background:var(--line);flex:none}
+.game .tooltip {font-size:1rem;border-color:var(--line)}
+.game .tooltip b {font:750 1.08rem var(--serif)}
+.tooltip .outcome {color:var(--ink-2)}
+.tt-owner > svg {box-shadow:none}
+.game .helpcard {animation:arrive .18s var(--ease-out);width:330px}
+.game .helpcard h4 {font:750 1.1rem var(--serif);color:var(--ink)}
+.helpcard .keygrid {font-size:.98rem;line-height:1.3}
+.game .nationrow.me {background:var(--sea-wash)}
+.game .nationrow small, .game .channels button {font-size:.95rem}
+.pill.you {background:#16202b;color:#fff;border-color:#16202b;font-size:.84rem}
+.game .channels button {border:1.5px solid var(--rule-2);border-radius:var(--r-sm);font-family:var(--serif)}
+.game .channels button.on {background:var(--pick);color:#16202b;border-color:var(--line)}
+.game .msg {font-size:1rem}
+.game .msg.mine {background:var(--sea-wash)}
+.game .msg.sys {font-size:.95rem}
+.kbd {font:650 .82rem/1.45 var(--sans);border:1.5px solid var(--rule-2);border-radius:4px;background:none}
+.daycard {border:1.5px solid var(--rule-2)}
+.daySummary {font:700 1.08rem var(--serif)}
+.game .orderExtras .btn {font-size:.96rem;color:var(--ink)}
+.game .op-sub {font:750 1.15rem var(--serif)}
+.forecast {border:1.5px solid var(--rust)}
+@keyframes rise {from{opacity:0;translate:0 16px}}
+.game .railbody > *, .game .railbody li {animation:none}
+
+@media(min-width:1000px) {.setup .eras {grid-template-columns:repeat(4,1fr)}}
+@media(max-width:1150px) {
+  .match {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .eraRow {grid-template-columns:repeat(8,minmax(134px,1fr));overflow-x:auto;scrollbar-width:thin}
+  .eraPanel {grid-template-columns:1fr}
+  .leaders svg {display:none}
+  .game .topbar .brand {font-size:1.35rem}
+}
+@media(max-width:900px) {
+  .mast {height:66px}
+  .mast nav {display:none}
+  .mast nav.expanded {display:grid;position:absolute;inset:100% 0 auto;padding:10px var(--margin) 16px;background:var(--sky);border-bottom:1.5px solid var(--line)}
+  .mast .menuSwitch {display:block}
+  .leaders {flex-direction:column;gap:2px}
+  .lobby .leaders button:nth-child(n) {margin:0;clip-path:none;padding:14px 18px}
+  .leaders svg {display:block}
+  .dayCycle ol {grid-template-columns:1fr 1fr;row-gap:34px}
+  .builder {grid-template-columns:1fr}
+  .band {padding-top:54px;padding-bottom:104px}
+  .border {height:34px}
+  .game {grid-template-rows:60px minmax(0,1fr) auto 58px}
+  .game .rail, .game .rail.right {border-width:1.5px 0 0}
+  .game .daychip {gap:0}
+  .game .daychip .t {font-size:.95rem}
+  .game .railtabs button {font-size:.98rem;padding-block:10px}
+  .game .maptools button {min-height:36px;height:36px;width:40px}
+  .orderbar .btn {flex:1}
+}
+@media(max-width:740px) {
+  .match {display:flex;flex-direction:column;align-items:stretch;gap:0;padding-top:0}
+  .planet {margin:0;order:0}
+  .launch {order:1;padding-bottom:0}
+  .sphere {width:min(100%,44svh)}
+  .launch h1 {font-size:clamp(3.6rem,19vw,5.4rem)}
+  .launch p {margin:12px 0 18px;font-size:1.16rem}
+  .launchLinks {margin-top:12px;gap:20px}
+  .mast .wordmark {font-size:1.4rem;gap:7px}
+  .mast {gap:8px}
+  .account {gap:4px;font-size:.98rem}
+  .account a:not(.btn) {padding:8px}
+  .mast .btn {padding:.5rem .8rem;font-size:1rem}
+  .lobby .training [role=tab] {padding:10px 12px;font-size:.98rem}
+  .practice {height:260px}
+  .practice .token {max-width:52px;max-height:52px}
+  .eraPanel {padding:24px 18px}
+  .game .ready, .game .ready[data-incomplete=true] {font-size:.92rem;padding:5px 9px;white-space:nowrap;flex:none;margin:0;max-width:none}
+  .game .topbar {gap:8px}
+  .game .ready .seal {display:none}
+  .game .maptools {max-height:calc(100% - 24px)}
+  .game .commandbar.active .token {width:38px;height:38px}
+}
+@media(max-width:600px) {
+  .dayCycle ol {grid-template-columns:1fr}
+  .eraUnits {grid-template-columns:1fr}
+  .lessonTitle {flex-direction:column;align-items:start}
+  .sizeRow {grid-template-columns:142px minmax(0,1fr) 52px}
+  .game .commandbar.active .seg button {font-size:.96rem;padding:6px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .border .ink {clip-path:inset(-9px 100% -9px 0)}
+  .border[data-seen] .ink {clip-path:inset(-9px 0 -9px 0);transition:clip-path 1.1s var(--ease-out)}
+  .eraUnits .token {animation:drop .38s var(--spring) backwards;animation-delay:calc(var(--k)*45ms)}
+}

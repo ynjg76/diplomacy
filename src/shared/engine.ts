@@ -23,7 +23,8 @@ export interface UnitRules {
   supportRange?(u: Unit): number[] | undefined;
   attackBonus?(u: Unit, to: number): number;
   holdBonus?(u: Unit): number;
-  supportWeight?(supporter: Unit, to: number): number;
+  /** Strength a support adds. attacking: false when it helps a unit hold. */
+  supportWeight?(supporter: Unit, to: number, attacking: boolean): number;
   /** false switches convoy orders off. */
   convoys?: boolean;
   canBeConvoyed?(u: Unit): boolean;
@@ -46,7 +47,7 @@ export function withRules(map: GameMap, rules: UnitRules = {}) {
     canBeConvoyed: (u: Unit) => u.type === 'legion' && (rules.canBeConvoyed ? rules.canBeConvoyed(u) : true),
     attackBonus: (u: Unit, to: number) => rules.attackBonus?.(u, to) ?? 0,
     holdBonus: (u: Unit) => rules.holdBonus?.(u) ?? 0,
-    weight: (s: Unit, to: number) => rules.supportWeight?.(s, to) ?? 1,
+    weight: (s: Unit, to: number, attacking: boolean) => rules.supportWeight?.(s, to, attacking) ?? 1,
   };
 }
 export type Order =
@@ -166,7 +167,7 @@ export function adjudicate(map: GameMap, units: Unit[], given: Order[], rules: U
       const su = unitAt.get(s)!;
       if ((excludeNation === undefined || su.nation !== excludeNation) && resolve(s)) {
         const o = orders.get(s) as Extract<Order, { kind: 'support' }>;
-        total += X.weight(su, o.to ?? o.target);
+        total += X.weight(su, o.to ?? o.target, o.to !== undefined);
       }
     }
     return total;

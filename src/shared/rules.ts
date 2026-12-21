@@ -39,6 +39,36 @@ export function supportReach(map: GameMap, unit: Unit, rules?: UnitRules) {
   return rules?.supportRange?.(unit) ?? neighbours(map, unit, rules);
 }
 
+// ---------------- what the two-step orders offer ----------------
+// Support: pick a unit, then where it is going (or the unit again, to help it hold).
+
+/** Where `unit` can help the unit in `helped`: its own region (hold) and every move of it within reach. */
+export function supportInto(map: GameMap, unit: Unit, helped: Unit, units: Unit[], rules?: UnitRules): number[] {
+  const reach = new Set(supportReach(map, unit, rules));
+  return [helped.region, ...moveTargets(map, helped, units, rules)].filter((r) => reach.has(r));
+}
+/** Units that `unit` can help in some way. */
+export function supportable(map: GameMap, unit: Unit, units: Unit[], rules?: UnitRules): number[] {
+  return units.filter((u) => u !== unit && u.region !== unit.region && u.nation !== 0 && supportInto(map, unit, u, units, rules).length).map((u) => u.region);
+}
+/** Coasts along the seas joined to this fleet's sea through other fleets: a convoy can run along all of them. */
+function convoyShore(map: GameMap, fleet: Unit, units: Unit[]): Set<number> {
+  if (fleet.type !== 'fleet' || map.regions[fleet.region].type !== 'sea') return new Set();
+  const seas = new Set(units.filter((u) => u.type === 'fleet' && map.regions[u.region].type === 'sea').map((u) => u.region));
+  const seen = new Set([fleet.region]), q = [fleet.region];
+  while (q.length) for (const n of map.regions[q.shift()!].adj) if (seas.has(n) && !seen.has(n)) { seen.add(n); q.push(n); }
+  return new Set([...seen].flatMap((s) => map.regions[s].adj));
+}
+/** Where this fleet's convoy can land the unit in `carried`. */
+export function landings(map: GameMap, fleet: Unit, carried: Unit, units: Unit[], rules?: UnitRules): number[] {
+  const shore = convoyShore(map, fleet, units);
+  return shore.has(carried.region) ? convoyTargets(map, carried, units, rules).filter((t) => shore.has(t)) : [];
+}
+/** Land units this fleet can carry somewhere. */
+export function carriable(map: GameMap, fleet: Unit, units: Unit[], rules?: UnitRules): number[] {
+  return units.filter((u) => u.type === 'legion' && u.nation !== 0 && landings(map, fleet, u, units, rules).length).map((u) => u.region);
+}
+
 /** Geodesic-ish graph distance on any passable region, used for bots and retreats. */
 export function bfs(map: GameMap, from: number[], passable: (r: number) => boolean = (r) => map.regions[r].type !== 'ice'): Int32Array {
   const d = new Int32Array(map.regions.length).fill(-1);
@@ -121,7 +151,7 @@ export function plannedStrength(unit: Unit, to: number, units: Unit[], plan: Ord
   for (const order of plan) {
     if (!supportsMove(order, unit.region, to)) continue;
     const supporter = units.find(u => u.region === order.unit);
-    if (supporter) strength += rules.supportWeight?.(supporter, to) ?? 1;
+    if (supporter) strength += rules.supportWeight?.(supporter, to, true) ?? 1;
   }
   return strength;
 }

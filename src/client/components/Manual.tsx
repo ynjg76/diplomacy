@@ -2,6 +2,7 @@
 // with a contents list; inside the game the same chapters open one at a time in a drawer.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Art.tsx';
+import { Token } from './Piece.tsx';
 import { OrderDiagram } from './Diagrams.tsx';
 import { CULTURES } from '../../shared/names.ts';
 import { objective } from '../../shared/campaign';
@@ -212,8 +213,8 @@ export const CHAPTERS: Chapter[] = [
       </div>
       <h4>Basic units on Terra</h4>
       <dl className="ctl">
-        <dt><Icon name="legion" size={16} /> Legion</dt><dd>Marches on land. Crosses water only on a convoy.</dd>
-        <dt><Icon name="fleet" size={16} /> Fleet</dt><dd>Sails the seas and coastal land. Cannot go inland.</dd>
+        <dt><Token id="legion" domain="land" size={26} /> Legion</dt><dd>Marches on land. Crosses water only on a convoy.</dd>
+        <dt><Token id="fleet" domain="sea" size={26} /> Fleet</dt><dd>Sails the seas and coastal land. Cannot go inland.</dd>
       </dl>
     </>),
   },

@@ -2,7 +2,7 @@ import { goals } from './campaign.ts';
 // How a world is set up when it is created: its era, map, size, complexity, hazards and pace.
 // Worlds without a setup (the shared world Terra, and worlds made before this existed) play as
 // Medieval, Standard, on Terra.
-import { generateMap, LAND_SHAPES, SEA_LEVELS, type GameMap, type LandShape, type MapOptions, type SeaLevel } from './mapgen.ts';
+import { adjacentFor, generateMap, LAND_SHAPES, SEA_LEVELS, type GameMap, type LandShape, type MapOptions, type SeaLevel } from './mapgen.ts';
 import type { Unit, UnitRules } from './engine.ts';
 import { activeRules, eraById, ERAS, specOf, type Complexity, type EraId } from './eras.ts';
 import { bfs } from './rules.ts';
@@ -151,9 +151,19 @@ export function rulesFor(s: WorldSetup, map: GameMap, w: RulesWorld): UnitRules 
       if (!sp.range || sp.range < 2) return undefined;
       if (sp.air) return within(u.region, sp.range, (r) => map.regions[r].type !== 'ice');
       if (u.type === 'legion') return within(u.region, sp.range, isLand);
-      // ships: through water, into seas and coasts
-      return within(u.region, sp.range, (r) => map.regions[r].type === 'sea' || (map.regions[r].type === 'land' && map.regions[r].coastal))
-        .filter((r) => map.regions[r].type === 'sea' || map.regions[r].coastal);
+      // ships: over water into seas and coasts, never across a strip of land to the sea beyond it
+      const seen = new Set([u.region]);
+      let edge = [u.region];
+      for (let step = 0; step < sp.range; step++) {
+        const next: number[] = [];
+        for (const from of edge) {
+          if (step > 0 && map.regions[from].type !== 'sea') continue;
+          for (const to of map.regions[from].adj) if (!seen.has(to) && adjacentFor(map, from, to, 'fleet')) { seen.add(to); next.push(to); }
+        }
+        edge = next;
+      }
+      seen.delete(u.region);
+      return [...seen];
     },
     attackBonus(u, to) {
       const sp = spec(u);
@@ -170,7 +180,7 @@ export function rulesFor(s: WorldSetup, map: GameMap, w: RulesWorld): UnitRules 
       if (on.has('trenches') && (u.held ?? 0) >= 1 && r.type === 'land') b += 1;
       return b;
     },
-    supportWeight: (su, to) => (spec(su).siege && map.regions[to]?.holding ? 2 : 1),
+    supportWeight: (su, to, attacking) => (attacking && spec(su).siege && map.regions[to]?.holding ? 2 : 1),
   };
   return rules;
 }

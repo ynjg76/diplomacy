@@ -1,11 +1,12 @@
 // Landing-page sections that show what the game holds: the historical eras, how a day plays out,
 // and what a host can choose when building a world.
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Pause, Play } from 'lucide-react';
 import { ERAS } from '../../shared/eras.ts';
 import { COMPLEXITY, LAND_LABELS, SIZES } from '../../shared/setup.ts';
 import { generateMap, LAND_SHAPES, type LandShape } from '../../shared/mapgen.ts';
 import { Icon } from './Art.tsx';
+import { Border } from './Border.tsx';
+import { UnitToken } from './Piece.tsx';
 import { paint } from './WorldSetup.tsx';
 import { reducedMotion } from './Motion.tsx';
 
@@ -22,57 +23,55 @@ function useSeen<T extends HTMLElement>() {
   return [ref, seen] as const;
 }
 
+/** Each era's tab takes one of the globe's terrain colours. */
+const GROUND = ['#f0d797', '#7dbe8c', '#8fcbe3', '#d0e3b7', '#c3beb5', '#bec797', '#e7b48c', '#a9d6c9'];
+/** Counters in the showcase wear different nations' colours, as they would on the map. */
+const NATION = ['#c2452d', '#2158b0', '#2a7a58', '#8a4b8f', '#b5701f', '#2b8791', '#8c3b52'];
+
 export function EraShowcase() {
   const [i, setI] = useState(1);
-  const [auto, setAuto] = useState(() => !reducedMotion());
-  const [ref, seen] = useSeen<HTMLElement>();
-  useEffect(() => {
-    if (!auto || !seen) return;
-    const t = setTimeout(() => setI((x) => (x + 1) % ERAS.length), 7000);
-    return () => clearTimeout(t);
-  }, [auto, seen, i]);
   const line = useRef<HTMLDivElement>(null);
-  // keep the chosen era in view when the timeline scrolls sideways (phones)
+  // keep the chosen era in view when the row scrolls sideways (phones)
   useEffect(() => {
-    const el = line.current, b = el?.children[i + 1] as HTMLElement | undefined;
+    const el = line.current, b = el?.children[i] as HTMLElement | undefined;
     if (el && b && el.scrollWidth > el.clientWidth) el.scrollTo({ left: b.offsetLeft - el.clientWidth / 2 + b.offsetWidth / 2, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [i]);
   const era = ERAS[i];
-  const pick = (k: number) => { setI(k); setAuto(false); };
+  const keys = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    const next = (i + step + ERAS.length) % ERAS.length;
+    setI(next);
+    (line.current?.children[next] as HTMLElement | undefined)?.focus();
+  };
   return (
-    <section ref={ref} data-reveal="" className="eraShow" data-seen={seen || undefined} aria-labelledby="eras-title">
-      <div className="showHead">
-        <div>
-          <h2 id="eras-title">From bronze spears to jet fighters</h2>
-          <p>Every private world picks an era. Each one brings its own units, weapons and battlefield rules, all resolved by the same simultaneous orders.</p>
-        </div>
-        <button className="autoBtn" onClick={() => setAuto(!auto)} aria-label={auto ? 'Pause the tour' : 'Play the tour'}>{auto ? <Pause size={15} /> : <Play size={15} />}{auto ? 'Pause' : 'Play'}</button>
+    <section className="band eraShow" aria-labelledby="eras-title">
+      <Border seed={11} />
+      <h2 id="eras-title">Eight eras, from bronze spears to jet fighters</h2>
+      <p className="lead">Every private world picks an era. Each one brings its own units and battlefield rules.</p>
+      <div ref={line} className="eraRow" role="tablist" aria-label="Eras" onKeyDown={keys}>
+        {ERAS.map((e, k) => {
+          const face = e.units[e.units.length - 1];
+          return (
+            <button key={e.id} role="tab" id={`era-tab-${e.id}`} aria-controls="era-panel" aria-selected={k === i} tabIndex={k === i ? 0 : -1} style={{ ['--ground' as any]: GROUND[k] }} onClick={() => setI(k)}>
+              <UnitToken era={e.id} unit={face} color={NATION[k % NATION.length]} size={54} />
+              <b>{e.name}</b>
+              <small>{e.years}</small>
+            </button>
+          );
+        })}
       </div>
-      <div ref={line} className="timeline" role="tablist" aria-label="Eras" style={{ ['--at' as any]: i / (ERAS.length - 1) }}>
-        <span className="rail" aria-hidden><span /></span>
-        {ERAS.map((e, k) => (
-          <button key={e.id} role="tab" aria-selected={k === i} className={k === i ? 'on' : k < i ? 'past' : ''} onClick={() => pick(k)}>
-            <span className="dot" aria-hidden />
-            <b>{e.name}</b>
-            <small>{e.years}</small>
-          </button>
-        ))}
-      </div>
-      <article className="eraCard" key={era.id} role="tabpanel" aria-label={era.name}>
-        {auto && <span className="eraTimer" aria-hidden />}
+      <article className="eraPanel" id="era-panel" key={era.id} role="tabpanel" aria-labelledby={`era-tab-${era.id}`} style={{ ['--ground' as any]: GROUND[i] }}>
         <div className="eraIntro">
-          <p className="eyebrow">{era.years} · {era.wars}</p>
-          <h3>{era.name}</h3>
-          <p className="summary">{era.summary}</p>
+          <h3>{era.summary}</h3>
           <p>{era.weaponry}</p>
-          {era.rules.length > 0 && <ul className="eraRules">
-            {era.rules.map((r) => <li key={r.id}><b>{r.name}</b>{r.text}</li>)}
-          </ul>}
+          <p className="wars">Set in the time of: {era.wars}.</p>
+          {era.rules.map((r) => <p className="eraRule" key={r.id}><b>{r.name}.</b> {r.text}</p>)}
         </div>
         <ul className="eraUnits">
           {era.units.map((u, k) => (
             <li key={u.id} style={{ ['--k' as any]: k }}>
-              <span className="badge"><Icon name={u.icon} size={20} /></span>
+              <UnitToken era={era.id} unit={u} color={NATION[k % NATION.length]} size={68} />
               <span><b>{u.name}</b><small>{u.about}</small></span>
             </li>
           ))}
@@ -83,28 +82,21 @@ export function EraShowcase() {
 }
 
 const DAY = [
-  ['Talk', 'Make deals in private messages, form coalitions and decide who to trust. Nothing you promise is enforced.', 'chat'],
-  ['Write orders', 'Order moves, holds and support. Convoys are available outside Simple worlds. Nobody sees your orders until the day resolves.', 'scroll'],
-  ['Everything moves at once', 'At the tick all orders resolve together. Equal force bounces; support breaks the tie.', 'globe'],
-  ['Muster', 'Every seventh day, each holding supplies one unit. Build in empty home cities or disband excess units.', 'flag'],
+  ['Talk', 'Make deals in private messages and form coalitions. Nothing you promise is enforced.', 'chat'],
+  ['Write orders', 'Give each unit a move, a hold or a support. Nobody sees your orders until the day ends.', 'scroll'],
+  ['Everything moves', 'All orders resolve together. Equal force bounces, and support breaks the tie.', 'globe'],
+  ['Muster', 'Every seventh day, each city you hold feeds one unit. Build new ones at home or disband the extra.', 'flag'],
 ] as const;
 
 export function DayCycle() {
-  const [ref, seen] = useSeen<HTMLElement>();
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    if (!seen || reducedMotion()) return;
-    const t = setInterval(() => setStep((s) => (s + 1) % DAY.length), 2600);
-    return () => clearInterval(t);
-  }, [seen]);
   return (
-    <section ref={ref} data-reveal="" className="dayCycle" aria-labelledby="day-title">
+    <section className="band dayCycle" aria-labelledby="day-title">
+      <Border seed={23} />
       <h2 id="day-title">How a turn unfolds</h2>
-      <ol style={{ ['--step' as any]: step }}>
-        {DAY.map(([t, body, icon], k) => (
-          <li key={t} className={k === step ? 'on' : ''} onMouseEnter={() => setStep(k)}>
-            <span className="num">{k + 1}</span>
-            <span className="ico"><Icon name={icon} size={20} /></span>
+      <ol>
+        {DAY.map(([t, body, icon]) => (
+          <li key={t}>
+            <Icon name={icon} size={34} />
             <h3>{t}</h3>
             <p>{body}</p>
           </li>
@@ -147,7 +139,8 @@ export function WorldBuilder({ canCreate }: { canCreate: boolean }) {
   const sizes = Object.values(SIZES);
   const max = sizes[sizes.length - 1].regions;
   return (
-    <section ref={ref} data-reveal="" className="builder" data-seen={seen || undefined} aria-labelledby="build-title">
+    <section ref={ref} className="band builder" data-seen={seen || undefined} aria-labelledby="build-title">
+      <Border seed={47} />
       <div className="builderMap">
         <h2 id="build-title">Generate a new planet for every war</h2>
         <p>Roll a random map from a seed, or play on Terra. Shape the land, raise or lower the seas and pick how big the war is.</p>
@@ -158,7 +151,7 @@ export function WorldBuilder({ canCreate }: { canCreate: boolean }) {
           <h3>Four sizes</h3>
           {sizes.map((s, k) => (
             <div key={s.label} className="sizeRow" style={{ ['--w' as any]: s.regions / max, ['--k' as any]: k }}>
-              <span><b>{s.label}</b><small>{s.players} players · {s.length}</small></span>
+              <span><b>{s.label}</b><small>{s.players} players, {s.length}</small></span>
               <span className="bar"><span /></span>
               <span className="n">{s.regions.toLocaleString()}</span>
             </div>
@@ -174,12 +167,8 @@ export function WorldBuilder({ canCreate }: { canCreate: boolean }) {
           ))}
           <p className="hint">At Advanced, World War II fields {ERAS.find((e) => e.id === 'ww2')!.units.length} unit types, from infantry to aircraft carriers.</p>
         </div>
-        <div className="extras">
-          <span><Icon name="clock" size={16} />Daily, twice a day or host-run turns</span>
-          <span><Icon name="globe" size={16} />Meteors, storms and tsunamis</span>
-          <span><Icon name="flag" size={16} />Computer nations to fill the map</span>
-        </div>
-        {canCreate && <a className="launchPlay builderCta" href="#/worlds">Create a world<ArrowRight /></a>}
+        <p className="extras">Turns can run daily, twice a day or when the host says so. Meteors, storms and tsunamis are optional, and computer nations can fill the map.</p>
+        {canCreate && <a className="btn primary big" href="#/worlds">Create a world</a>}
       </div>
     </section>
   );

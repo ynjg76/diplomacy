@@ -46,7 +46,7 @@ export function Results({ world }: { world: WorldView }) {
   const mine = me?.nationId ?? me?.pastNation;
   const [replay, setReplay] = useState<DayReport | null>(null);
   return <><TopNav/><main className="page">
-    <p className="eyebrow">{world.name} · Final standings · Day {result.day}</p>
+    <p className="eyebrow">{world.name}, final standings on day {result.day}</p>
     <h1>{result.headline}</h1>
     <p>{objective(world.setup)}</p>
     {mine && <details><summary>Review the final turns</summary>
@@ -54,7 +54,7 @@ export function Results({ world }: { world: WorldView }) {
     </details>}
     <ol className="standings">{[...world.nations].sort((a,b) => b.holdings - a.holdings).map(n =>
       <li key={n.id}><a href={'#/nation/' + n.id}>{n.name}</a>
-        {result.winners.includes(n.id) && <b> ★ Winner</b>} · {n.holdings} holdings · {n.units} units</li>)}</ol>
+        {result.winners.includes(n.id) && <b> ★ Winner</b>} {n.holdings} holdings, {n.units} units</li>)}</ol>
     <a className="btn primary" href="#/chronicle">Read the Chronicle</a> <a className="btn" href="#/worlds">Worlds</a>
   </main></>;
 }
@@ -89,7 +89,7 @@ export function Briefing({ id, founded, unread, replay, request }: {
   const net = changes && changes.filter(c => c.to === id).length - changes.filter(c => c.from === id).length;
   return <dialog className="brief" ref={dialog} aria-label="Daily report">
     {report && <>
-      <p className="eyebrow">{world?.name} · Day {report.day}</p>
+      <p className="eyebrow">{world?.name}, day {report.day}</p>
       <h2>Daily report</h2>
       <div className="recordGrid">{[
         ['Orders succeeded', orders.filter(r => r.success).length],
