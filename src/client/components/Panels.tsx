@@ -5,6 +5,8 @@ import { adjudicate, type Order, type Unit } from '../../shared/engine.ts';
 import type { DayReport, Standing } from '../../shared/game.ts';
 import { adjacentFor } from '../../shared/mapgen.ts';
 import { orderWarnings } from '../../shared/rules.ts';
+import { rulesFor, setupOf } from '../../shared/setup.ts';
+import { basicUnit, eraById, roster, specOf } from '../../shared/eras.ts';
 import { cultureById } from '../../shared/names.ts';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -16,6 +18,10 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
   const { map } = useApp();
   const n = my.nation!;
   const standing = my.standing as Standing;
+  const setup = setupOf(world);
+  const era = eraById(setup.era);
+  const buildable = roster(era, setup.complexity);
+  const rules = rulesFor(setup, map, world);
   const name = (r: number) => map.regions[r].name;
   const text = (o: Order | undefined) => {
     if (!o) return 'No order yet (will hold)';
@@ -27,14 +33,14 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
     }
   };
   const sel = units.find((u) => u.region === selected);
-  const retreatOpts = sel ? map.regions[sel.region].adj.filter((r) => adjacentFor(map, sel.region, r, sel.type)) : [];
+  const retreatOpts = sel ? map.regions[sel.region].adj.filter((r) => adjacentFor(map, sel.region, r, sel.type) && (!rules.canEnter || rules.canEnter(sel, r))) : [];
   const freeHomes = n.home.filter((h) => world.owner[h] === n.id);
   const balance = my.musterBalance ?? 0;
   const done = units.filter((u) => orders.has(u.region)).length;
   const event = world.weather;
   const frozen = new Set(event?.day === world.day ? event.regions : []);
   const plan = [...orders.values()].filter(o => !frozen.has(o.unit));
-  const simulation = adjudicate(map, world.units.map(u => ({...u})), plan);
+  const simulation = adjudicate(map, world.units.map(u => ({...u})), plan, rules);
   function preview(o: Order) {
     if (frozen.has(o.unit)) return 'Forced hold this turn due to ' + event?.kind + '.';
     const result = simulation.results.find(r => r.order.unit === o.unit);
@@ -65,9 +71,9 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
           return (
             <li key={u.region}>
               <button className={`ocard ${selected === u.region ? 'on' : ''} ${o ? 'set' : ''}`} onClick={() => onSelect(u.region)} aria-pressed={selected === u.region}>
-                <span className="unitbadge" style={{ ['--nc' as any]: n.color }}><Icon name={u.type} size={17} /></span>
+                <span className="unitbadge" style={{ ['--nc' as any]: n.color }}><Icon name={specOf(era, u).icon} size={17} /></span>
                 <span className="body">
-                  <b>{cap(u.type)} in {name(u.region)}</b>
+                  <b>{specOf(era, u).name} in {name(u.region)}</b>
                   <span className="ord">{o ? <><Icon name={o.kind} size={14} />{text(o)}</> : <span className="muted">No order yet, will hold</span>}</span>
                   {o && <span className="outcome">{preview(o)}</span>}
                   {warnings.has(u.region) && <span className="owarn" role="note">{warnings.get(u.region)}</span>}
@@ -110,14 +116,18 @@ export function OrdersTab({ my, units, orders, selected, world, onSelect, onHold
             return (
               <div key={h} className="nationrow">
                 <span className="grow"><b>{name(h)}</b><small>{map.regions[h].coastal ? 'coastal' : 'inland'} home holding</small></span>
-                <select style={{ width: 120 }} value={b?.type ?? ''} onChange={(e) => {
+                <select style={{ width: 150 }} value={b ? b.kind ?? basicUnit(era, b.type).id : ''} onChange={(e) => {
                   const builds = (standing.builds || []).filter((x) => x.region !== h);
-                  if (e.target.value) builds.push({ region: h, type: e.target.value as any });
+                  const spec = buildable.find((u) => u.id === e.target.value);
+                  if (spec) builds.push({ region: h, type: spec.base, ...(spec.tier === 'basic' ? {} : { kind: spec.id }) });
                   onStanding({ ...standing, builds });
                 }}>
                   <option value="">Automatic</option>
-                  <option value="legion">Legion</option>
-                  {map.regions[h].coastal && <option value="fleet">Fleet</option>}
+                  {buildable.filter((u) => u.base === 'legion' || map.regions[h].coastal).map((u) => (
+                    <option key={u.id} value={u.id} disabled={!!u.unlockDay && world.day + world.daysToMuster < u.unlockDay}>
+                      {u.name}{u.unlockDay && world.day + world.daysToMuster < u.unlockDay ? ` (from day ${u.unlockDay})` : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
             );
@@ -214,7 +224,7 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
                   <div className="eyebrow" style={{ padding: '0 0.6rem' }}>Your orders</div>
                   <ul>{mine.map((x, i) => <li key={i} className={x.success ? 'result-ok' : 'result-bad'}>{x.text}{x.success ? '' : <span className="why"> ({x.why ?? x.note ?? 'failed'})</span>}</li>)}</ul>
                 </>}
-                {lost.length > 0 && <ul>{lost.map((d, i) => <li key={i} className="result-bad">Your {d.unit.type} in {map.regions[d.unit.region].name} was driven out{d.to !== null ? ` to ${map.regions[d.to].name}` : ' and disbanded'}.</li>)}</ul>}
+                {lost.length > 0 && <ul>{lost.map((d, i) => <li key={i} className="result-bad">Your {specOf(eraById(setupOf(world ?? {}).era), d.unit).name.toLowerCase()} in {map.regions[d.unit.region].name} was driven out{d.to !== null ? ` to ${map.regions[d.to].name}` : ' and disbanded'}.</li>)}</ul>}
                 <div style={{ padding: '0 0.6rem 0.6rem' }}><button className="btn small" onClick={() => onReplay(r)}>Replay on the map</button></div>
               </>
             )}
@@ -249,7 +259,7 @@ export function RegionTab({ region, locate }: { region: number | null; locate: (
           <tr><td className="muted">Terrain</td><td>{r.type === 'sea' ? (r.terrain === 'deep' ? 'Open sea' : 'Coastal waters') : cap(r.terrain)}{r.coastal ? ', coastal' : ''}</td></tr>
           <tr><td className="muted">Holding</td><td>{r.holding ? 'Yes, it feeds one unit' : 'No'}</td></tr>
           {r.type === 'land' && <tr><td className="muted">Owner</td><td>{owner ? <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Flag flag={owner.flag} width={20} />{owner.name}</span> : r.holding ? 'Free city' : 'Nobody'}</td></tr>}
-          <tr><td className="muted">Unit</td><td>{unit ? (unit.nation === 0 ? 'Free-city garrison (strength 1)' : `${cap(unit.type)} of ${un?.name}`) : 'None'}</td></tr>
+          <tr><td className="muted">Unit</td><td>{unit ? (unit.nation === 0 ? 'Free-city garrison (strength 1)' : `${specOf(eraById(setupOf(world).era), unit).name} of ${un?.name}`) : 'None'}</td></tr>
           <tr><td className="muted" style={{ verticalAlign: 'top' }}>Borders</td><td>{r.adj.map(a => <button className="btn small ghost" key={a} onClick={()=>locate(a)}>{map.regions[a].name}</button>)}</td></tr>
         </tbody>
       </table>
