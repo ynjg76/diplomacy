@@ -32,7 +32,7 @@ function WorldGuide() {
   const era = eraById(choice || setup.era);
   return <>
     {api.demo ? <p>The offline demo uses Terra and saves in this browser.</p> :
-      <p>Under Worlds, enter public Terra, join by code or create a private world. Hosts can copy a code or invitation link under Invite players. Anyone with the code can join, so share it privately.</p>}
+      <p>Under Worlds, enter public Terra, join by code or create a private world. Hosts can copy a code or invitation link under Invite players. Anyone with the code can join, so share it privately. The host can delete a private world there, which erases it for everyone in it.</p>}
     {world && <p><b>{world.name}</b> · {eraById(setup.era).name} · {COMPLEXITY[setup.complexity].label} · {setup.map === 'terra' ? 'Terra' : SIZES[setup.size].label} · Hazards {HAZARD_LABELS[setup.hazards]}</p>}
     <p>Hosts choose Terra or a generated map. To recreate the geography, match the seed, size, land shape and sea level. Hosts also choose computer nations, hazards and the pace of play.</p>
     <p>Turns can run daily, every 12 hours or under host control. Admins can resolve early and decide whether all players sealing ends the turn. Unassigned units hold. Only your sealed status is public.</p>

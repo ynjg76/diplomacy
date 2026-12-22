@@ -154,6 +154,43 @@ it('keeps membership, invitation rights and clocks separate across worlds', asyn
   expect(db.world.day).toBe(1);
 });
 
+it('lets only the host delete a private world, and never Terra', async () => {
+  const {g, db} = makeGame();
+  const a = await g.signup(undefined,{username:'Ada',email:'ada@x.io',password:'password1'});
+  const b = await g.signup(undefined,{username:'Bob',email:'bob@x.io',password:'password2'});
+  const {id:east} = await g.call('createWorld',b.token,{name:'East'});
+  const {id:west} = await g.call('createWorld',b.token,{name:'West'});
+  const invite = db.rooms![0].invite;
+  await g.call('joinWorld',a.token,{invite});
+  expect((await g.call('listWorlds',b.token,{}))[0].host).toBe(true);
+  expect((await g.call('listWorlds',a.token,{}))[0].host).toBe(false);
+  await expect(g.call('deleteWorld',undefined,{world:east})).rejects.toThrow(/log in/);
+  // Ada runs Terra and is made an admin of East, but Bob is still its host
+  await g.call('adminSetAdmin',b.token,{roomId:east,user:a.me!.id,admin:true});
+  await expect(g.call('deleteWorld',a.token,{world:east})).rejects.toThrow(/host/);
+  await expect(g.call('deleteWorld',a.token,{world:west})).rejects.toThrow(/belong/);
+  for (const world of ['', undefined]) await expect(g.call('deleteWorld',a.token,{world})).rejects.toThrow(/belong/);
+  // the client adds the world being played to every call: it must not decide what is deleted
+  await expect(g.call('deleteWorld',b.token,{roomId:west})).rejects.toThrow(/belong/);
+  expect(db.rooms).toHaveLength(2);
+  await g.call('deleteWorld',b.token,{roomId:west,world:east});
+  expect(db.rooms!.map(r => r.id)).toEqual([west]);
+  expect(await g.call('listWorlds',a.token,{})).toEqual([]);
+  await expect(g.call('world',a.token,{roomId:east})).rejects.toThrow(/belong/);
+  await expect(g.call('joinWorld',a.token,{invite})).rejects.toThrow(/Invalid/);
+  expect(db.users).toHaveLength(2);
+});
+
+it('frees a hosting place when a world is deleted', async () => {
+  const {g} = makeGame();
+  const {token} = await g.signup(undefined,{username:'Ada',email:'ada@x.io',password:'password1'});
+  let last = '';
+  for (let i = 0; i < 10; i++) last = (await g.call('createWorld',token,{name:'W'+i})).id;
+  await expect(g.call('createWorld',token,{name:'More'})).rejects.toThrow(/ten worlds/);
+  await g.call('deleteWorld',token,{world:last});
+  await expect(g.call('createWorld',token,{name:'More'})).resolves.toHaveProperty('id');
+});
+
 it('uses edits submitted at seal time, respects weather and rejects stale saves', async () => {
   const {g, db} = makeGame();
   const {token} = await g.signup(undefined,{username:'Ada',email:'ada@x.io',password:'password1'});
