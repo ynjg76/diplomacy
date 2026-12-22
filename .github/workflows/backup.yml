@@ -1,0 +1,50 @@
+# Keeps an encrypted copy of the newest database backup outside Supabase, as a workflow artifact.
+# Needs the repository secrets SUPABASE_ACCESS_TOKEN (already used to deploy) and BACKUP_PASSPHRASE.
+# This repository is public, so nothing is uploaded without the passphrase. Keep a copy of it
+# somewhere safe: a backup can't be opened without it.
+#
+# To open one: download the artifact, then
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in backup.json.gz.enc | gunzip > backup.json
+
+name: Copy the backup off Supabase
+
+on:
+  schedule:
+    - cron: '45 8 * * *' # after the 08:15 UTC database backup
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'yjnihxruekwfbwmamzna' }}
+    steps:
+      - name: Check that a passphrase is set
+        id: ready
+        run: |
+          if [ -n "$BACKUP_PASSPHRASE" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Add the repository secret BACKUP_PASSPHRASE to keep copies outside Supabase."; fi
+      - name: Download and encrypt the newest backup
+        if: steps.ready.outputs.yes
+        run: |
+          set -euo pipefail
+          query="select to_jsonb(b) as backup from (select distinct on (world_id) * from oathbound.backups where taken_at > now() - interval '26 hours' order by world_id, taken_at desc) b"
+          jq -n --arg query "$query" '{$query}' | curl -fsS --max-time 120 -X POST \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query/read-only" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @- -o backup.json
+          # a missing or empty backup must fail loudly, not upload a useless file
+          jq -e 'length > 0 and all(.[]; .backup.world.state.world.day >= 1 and (.backup.players | type == "array"))' backup.json > /dev/null
+          gzip -9 backup.json
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -in backup.json.gz -out backup.json.gz.enc
+          rm backup.json.gz
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.yes
+        with:
+          name: dominion-backup
+          path: backup.json.gz.enc
+          retention-days: 14
+          if-no-files-found: error

@@ -67,6 +67,15 @@ export class SupabaseApi implements Api {
       return { me: await this.call('me') } as T;
     }
     if (method === 'logout') { await this.sb.auth.signOut(); return { ok: true } as T; }
+    if (method === 'deleteAccount') {
+      const out = await this.request<T>(method, args);
+      await this.sb.auth.signOut({ scope: 'local' }); // the login no longer exists on the server
+      return out;
+    }
+    return this.request<T>(method, args);
+  }
+
+  private async request<T>(method: string, args?: any): Promise<T> {
     const { data } = await this.sb.auth.getSession();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;

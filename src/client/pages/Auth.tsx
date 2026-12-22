@@ -71,7 +71,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
           )}
           <hr className="rule" />
           <p className="muted" style={{ fontSize: '0.85rem', margin: 0 }}>
-            Create a private world to host friends, or ask a host for an invitation code.
+            {mode === 'signup' ? <>Your email address is only used to sign you in. See <a href="#/privacy">how Dominion handles your data</a>.</> : 'Create a private world to host friends, or ask a host for an invitation code.'}
           </p>
         </form>
       </div>

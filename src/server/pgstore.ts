@@ -49,11 +49,12 @@ export async function loadDb(sql: Sql, worldId: string, o: LoadOptions = {}): Pr
 
 /** Writes what changed since `marks` and advances them. Run it inside a transaction. */
 export async function saveDb(sql: Sql, worldId: string, db: Db, marks: Marks) {
-  const { users, messages, reports, ...state } = db;
+  const { users, messages, reports, purge, ...state } = db;
   // snapshot now: the game can keep changing while the write is in flight
   const changed = users.map((u) => ({ u: { ...u }, json: JSON.stringify(u) })).filter((x) => marks.users.get(x.u.id) !== x.json);
   const stateJson = JSON.parse(JSON.stringify(state));
   const newMessages = messages.filter((m) => m.id > marks.lastMessageId).map((m) => ({ ...m }));
+  const drop = { users: [...(purge?.users ?? [])], senders: [...(purge?.senders ?? [])], messages: [...(purge?.messages ?? [])] };
   const newReports = reports.filter((r) => r.day > marks.lastReportDay).map((r) => JSON.parse(JSON.stringify(r)) as DayReport);
   await sql`insert into oathbound.worlds (id, map_seed, state, updated_at)
     values (${worldId}, ${db.mapSeed}, ${sql.json(stateJson)}, now())
@@ -74,6 +75,21 @@ export async function saveDb(sql: Sql, worldId: string, db: Db, marks: Marks) {
       values (${worldId}, ${r.day}, ${new Date(r.resolvedAt)}, ${sql.json(r as any)})
       on conflict (world_id, day) do update set report = excluded.report, resolved_at = excluded.resolved_at`;
   }
+  // Deleted accounts and removed messages. Only recent chat is loaded, so older rows go by sender. The
+  // login itself lives in Supabase Auth; deleting it here keeps both in one transaction.
+  if (drop.senders.length) await sql`delete from oathbound.messages where world_id = ${worldId} and sender = any(${drop.senders})`;
+  if (drop.messages.length) await sql`delete from oathbound.messages where world_id = ${worldId} and id = any(${drop.messages})`;
+  if (drop.users.length) {
+    await sql`delete from oathbound.players where world_id = ${worldId} and id = any(${drop.users})`;
+    const logins = drop.users.filter((id) => UUID.test(id));
+    if (logins.length) await sql`delete from auth.users where id = any(${logins}::uuid[])`;
+  }
+  if (purge) {
+    purge.users = purge.users.filter((x) => !drop.users.includes(x));
+    purge.senders = purge.senders.filter((x) => !drop.senders.includes(x));
+    purge.messages = purge.messages.filter((x) => !drop.messages.includes(x));
+  }
+  for (const id of drop.users) marks.users.delete(id);
   for (const { u, json } of changed) marks.users.set(u.id, json);
   if (newMessages.length) marks.lastMessageId = newMessages[newMessages.length - 1].id;
   if (newReports.length) marks.lastReportDay = newReports[newReports.length - 1].day;
