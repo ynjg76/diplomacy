@@ -32,7 +32,7 @@ function WorldGuide() {
   const era = eraById(choice || setup.era);
   return <>
     {api.demo ? <p>The offline demo uses Terra and saves in this browser.</p> :
-      <p>Under Worlds, enter public Terra, join by code or create a private world. Hosts can copy a code or invitation link under Invite players. Anyone with the code can join, so share it privately. The host can delete a private world there, which erases it for everyone in it.</p>}
+      <p>Under Worlds, enter public Terra, join by code or create a private world. Hosts can copy a code or invitation link under Invite players. Anyone with the code can join, so share it privately. The host can delete a private world there, which erases it for everyone in it. Its admins can also block a player from chat or remove them; the computer then leads their nation.</p>}
     {world && <p><b>{world.name}</b> · {eraById(setup.era).name} · {COMPLEXITY[setup.complexity].label} · {setup.map === 'terra' ? 'Terra' : SIZES[setup.size].label} · Hazards {HAZARD_LABELS[setup.hazards]}</p>}
     <p>Hosts choose Terra or a generated map. To recreate the geography, match the seed, size, land shape and sea level. Hosts also choose computer nations, hazards and the pace of play.</p>
     <p>Turns can run daily, every 12 hours or under host control. Admins can resolve early and decide whether all players sealing ends the turn. Unassigned units hold. Only your sealed status is public.</p>
@@ -268,6 +268,18 @@ export const CHAPTERS: Chapter[] = [
         <dt>Falling</dt><dd>Lose your last holding and your nation falls. You can found a new one the next day.</dd>
         <dt>Time away</dt><dd>Your nation stays yours however long you are away. Units without orders hold, so rivals can still attack and take your cities.</dd>
         <dt>Joining</dt><dd>Choose a culture with a free starting spot. The seven cultures are {CULTURES.map((c) => c.name).join(', ')}.</dd>
+      </dl>
+    </>),
+  },
+  {
+    id: 'conduct', title: 'Muting and reporting', summary: 'What to do when someone goes too far.',
+    body: () => (<>
+      <p>Lying about your plans is part of the game. Harassing people isn’t.</p>
+      <dl className="ctl">
+        <dt>Mute</dt><dd>Open the menu beside a message or a nation and choose Mute. You stop seeing what that player writes, in every world. They aren’t told. Undo it from the same menu or your <a href="#/account">account page</a>.</dd>
+        <dt>Report</dt><dd>The same menu sends a message or a nation’s name, motto or flag to the admins of the world. Reports about the admin of a private world go to Dominion’s own admins.</dd>
+        <dt>What admins can do</dt><dd>Remove a message, block a player from chat for a while, or remove the player. The computer then leads their nation, so the map stays as it was.</dd>
+        <dt>Your data</dt><dd>See <a href="#/privacy">what is stored and who can see it</a>. You can delete your account from your <a href="#/account">account page</a>.</dd>
       </dl>
     </>),
   },

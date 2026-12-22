@@ -337,13 +337,13 @@ export function Play() {
         <button className={`ready ${my.ready ? 'on' : ''} ${tour === 3 ? 'beacon' : ''}`} data-incomplete={!!missing && !my.ready} onClick={toggleReady} title={my.ready ? "Unseal orders (Space)" : "Seal orders (Space). Unassigned units hold."}>
           <span className="seal">{my.ready ? <Check size={16}/> : <LockKeyhole size={16}/>}</span>{my.ready ? 'Orders sealed' : missing ? `Seal, ${missing} hold` : 'Seal my orders'}
         </button>
-        <button className="btn small ghost settings" onClick={() => setMenu(!menu)} aria-label="Settings" aria-expanded={menu}><Icon name="gear" /></button>
+        <button className="btn small ghost settings" onClick={() => setMenu(!menu)} aria-label={my.openReports ? `Settings, ${my.openReports} reports waiting` : 'Settings'} aria-expanded={menu}><Icon name="gear" />{my.openReports > 0 && <span className="badge">{my.openReports}</span>}</button>
         {menu && (
           <div className="menu"><div className="card">
             <div className="eyebrow">Signed in as {me?.username}{me?.isAdmin ? ' · admin' : ''}</div>
             <Preferences/>
             <hr className="rule" />
-            <a href="#/chronicle">Chronicle</a> · <a href={`#/nation/${n.id}`}>My nation page</a> · <a href="#/rules">Rules</a>
+            <a href="#/chronicle">Chronicle</a> · <a href={`#/nation/${n.id}`}>My nation page</a> · <a href="#/rules">Rules</a> · <a href="#/account">Account</a>
             {!world.outcome && <div style={{ marginTop: '0.6rem' }}><button className="btn small" onClick={() => { setMenu(false); setFlagOpen(true); }}>Change flag</button></div>}
             <hr className="rule" />
             {(me?.isAdmin || world.settings.openTick) && (
@@ -353,7 +353,7 @@ export function Play() {
               </>
             )}
             {me?.isAdmin && !world.settings.manual && <TickSettings />}
-            {me?.isAdmin && <button className="btn small" style={{ marginTop: '0.6rem' }} onClick={() => { setMenu(false); setAdminOpen(true); }}>Admin tools: skip days, place units…</button>}
+            {me?.moderates && <button className="btn small" style={{ marginTop: '0.6rem' }} onClick={() => { setMenu(false); setAdminOpen(true); }}>{me.isAdmin ? 'Admin tools' : 'Players and reports'}{my.openReports > 0 ? ` (${my.openReports} ${my.openReports === 1 ? 'report' : 'reports'})` : me.isAdmin ? ': players, days, units…' : ''}</button>}
             <hr className="rule" />
             <button className="btn small ghost" onClick={async () => { await api.call('logout'); await refreshMe(); go('/'); }}>Log out</button>
           </div></div>
@@ -361,7 +361,7 @@ export function Play() {
       </header>
 
       {flagOpen && <FlagDialog nation={n} onClose={() => setFlagOpen(false)} />}
-      {adminOpen && me?.isAdmin && (
+      {adminOpen && me?.moderates && (
         <AdminPanel region={region ?? selected} onClose={() => setAdminOpen(false)} onChanged={async () => { await refreshWorld(); await loadMine(); }} />
       )}
 
@@ -389,7 +389,7 @@ export function Play() {
             onHoldAll={() => { const m = new Map(orders); myUnits.forEach((u) => { if (!m.has(u.region)) m.set(u.region, { kind: 'hold', unit: u.region }); }); commit(m); }}
             onClear={(r) => { const m = new Map(orders); m.delete(r); commit(m); }}
             onStanding={async (s) => { try { const r: any = await api.call('setStanding', s); setMy({ ...my, standing: r }); } catch (e: any) { toast(e.message); } }} />}
-          {left === 'nations' && <NationsTab myId={n.id} onMessage={(id) => { setOpenDm(id); setMPanel("right"); setRightOpen(true); }} onLocate={(r) => g.current?.flyTo(r, 2.4)} />}
+          {left === 'nations' && <NationsTab myId={n.id} muted={my.muted ?? []} onMuted={loadMine} onMessage={(id) => { setOpenDm(id); setMPanel("right"); setRightOpen(true); }} onLocate={(r) => g.current?.flyTo(r, 2.4)} />}
           {left === 'history' && <HistoryTab myId={n.id} replay={replay} onReplay={(r) => { setReplay(r); finish(); }} />}
           {left === 'region' && <>
             <MapNotes region={region} markers={my.pins ?? {}} id={n.id} locate={locate} update={pins => setMy(m => m?.nation ? { ...m, pins } : m)} />
@@ -567,7 +567,7 @@ export function Play() {
           <button className="collapse" onClick={() => setRightOpen(!rightOpen)} aria-label={rightOpen ? 'Collapse chat' : 'Open chat'}><Icon name={rightOpen ? 'chev-right' : 'chat'} size={16} /></button>
           <button className="on" onClick={()=>setRightOpen(!rightOpen)}><Icon name="chat" size={14} />Diplomacy{my.unread > 0 && <span className="pill" style={{ marginLeft: 4, color: 'var(--oxblood)' }}>{my.unread}</span>}</button>
         </div>
-        <div className="railbody"><Chat myId={n.id} openDm={openDm} onOpened={() => setOpenDm(null)} /></div>
+        <div className="railbody"><Chat myId={n.id} muted={my.muted ?? []} onMuted={loadMine} openDm={openDm} onOpened={() => setOpenDm(null)} /></div>
       </aside>
 
       <footer className="orderbar show-sm">

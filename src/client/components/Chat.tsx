@@ -2,6 +2,7 @@ import { sound } from './Campaign';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { Flag, Icon } from './Art.tsx';
+import { SafetyButton, SafetyDialog, type Subject } from './Safety.tsx';
 
 type Channel = { id: string; label: string; kind: string; unread: number };
 type Msg = { id: number; channel: string; from: number; body: string; at: number };
@@ -9,7 +10,7 @@ type Msg = { id: number; channel: string; from: number; body: string; at: number
 // The timer and a send can both ask for the same new messages; keep each one once.
 const append = (have: Msg[], more: Msg[]) => [...have, ...more.filter((m) => !have.some((x) => x.id === m.id))].slice(-200);
 
-export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number | null; onOpened: () => void }) {
+export function Chat({ myId, muted, openDm, onOpened, onMuted }: { myId: number; muted: number[]; openDm: number | null; onOpened: () => void; onMuted: () => void }) {
   const { api, world } = useApp();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [current, setCurrent] = useState('world');
@@ -17,6 +18,8 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
+  const [subject, setSubject] = useState<Subject>();
+  const mutedKey = muted.join();
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(0);
   const nation = (id: number) => world?.nations.find((n) => n.id === id);
@@ -28,7 +31,7 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
     prevUnread.current = unread;
     setChannels(list);
   }).catch(() => {});
-  useEffect(() => { loadChannels(); const i = setInterval(loadChannels, 8000); return () => clearInterval(i); }, [current]);
+  useEffect(() => { loadChannels(); const i = setInterval(loadChannels, 8000); return () => clearInterval(i); }, [current, mutedKey]);
   useEffect(() => {
     if (openDm === null) return;
     const id = `dm:${Math.min(myId, openDm)}-${Math.max(myId, openDm)}`;
@@ -51,7 +54,7 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
     pull();
     const i = setInterval(pull, 4000);
     return () => { alive = false; clearInterval(i); };
-  }, [current]);
+  }, [current, mutedKey]);
   const send = async () => {
     if (!text.trim()) return;
     setErr('');
@@ -87,13 +90,15 @@ export function Chat({ myId, openDm, onOpened }: { myId: number; openDm: number 
           return (
             <div key={m.id} className={m.from===myId?"msg mine":"msg"}>
               <div className="who">{n && <Flag flag={n.flag} width={18} />}<span className="sender">{n?.name ?? 'Unknown'}</span>{m.from === myId && <small className="muted">(you)</small>}
-                <time>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div>
+                <time>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                {n && !n.bot && m.from !== myId && <SafetyButton name={n.name} onClick={() => setSubject({ nation: n, message: m })} />}</div>
               <div>{m.body}</div>
             </div>
           );
         })}
       </div>
       {err && <div className="error">{err}</div>}
+      {subject && <SafetyDialog subject={subject} onClose={() => setSubject(undefined)} onMuted={onMuted} />}
       <div className="composer">
         <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"Message " + (list.find(c=>c.id===current)?.label ?? "channel")} maxLength={800}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} aria-label="Message" />

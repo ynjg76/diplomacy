@@ -12,6 +12,7 @@ import { botOrders } from './bots.ts';
 import { sanitizeFlag, suggestFlags, type Flag } from './flags.ts';
 import { eraById, roster, specOf } from './eras.ts';
 import { hazardGap, mapFor, normalizeSetup, rulesFor, setupOf, SIZES, tracksHeld, type WorldSetup } from './setup.ts';
+import { eraseEverywhere, handOver, personOf, pruneReports, purgeOf, REASONS, SAFETY_METHODS, sweep, type PlayerReport, type Reason, type Safety } from './safety.ts';
 
 export const PROTECTION_DAYS = 3;
 export const MUSTER_EVERY = 7;
@@ -43,7 +44,10 @@ export interface Nation {
   records?: Records;
   pins?: Record<number, Pin>;
   id: number; name: string; motto: string; color: string; flag: Flag; culture: string;
-  owner: string | null; bot: boolean; foundedDay: number; status: 'active' | 'fallen';
+  owner: string | null; bot: boolean;
+  /** Who led it before an admin removed them and the computer took over. */
+  formerOwner?: string;
+  foundedDay: number; status: 'active' | 'fallen';
   protectedUntil: number; home: number[];
 }
 export interface User { id: string; username: string; email: string; hash: string; isAdmin: boolean; createdAt: number; nationId: number | null }
@@ -68,7 +72,7 @@ export interface World {
   outcome?: Outcome;
   day: number; nextTickAt: number; units: Unit[]; owner: number[]; nations: Nation[]; nextNationId: number;
 }
-export interface Db {
+export interface Db extends Safety {
   worldName?: string;
   /** How this world was set up (era, map, size, complexity). Missing = Terra, Medieval, Standard. */
   setup?: WorldSetup;
@@ -105,6 +109,7 @@ export const USERNAME_RULE = /^[\w .-]{2,24}$/;
 
 export class GameError extends Error {}
 const fail = (m: string): never => { throw new GameError(m); };
+const SUSPENDED = 'An admin has suspended your account.';
 
 const PIGMENTS = ['#b8862f', '#3f7a6a', '#a3473a', '#3e5486', '#7a5a3a', '#c9a03b', '#6c5a86', '#4f7d3f', '#8a3b5c', '#2f6f86', '#9a6a2a', '#5a6f2f'];
 
@@ -130,7 +135,8 @@ export function nextTick(s: Db['settings'], now: number): number {
 }
 
 export class Game {
-  constructor(public db: Db, public map: GameMap, public deps: Deps) {}
+  /** root: the public world, which holds the accounts. Given only when this game is a private world. */
+  constructor(public db: Db, public map: GameMap, public deps: Deps, private root?: Db) {}
 
   // ---------------- helpers ----------------
   private get w() { return this.db.world; }
@@ -219,7 +225,7 @@ export class Game {
     const u = this.userBy(t);
     if (!u) return null;
     const n = u.nationId ? this.nation(u.nationId) : undefined;
-    return { id: u.id, username: u.username, email: u.email, isAdmin: u.isAdmin, nationId: n && n.status === 'active' ? n.id : null, pastNation: n && n.status !== 'active' ? n.id : null };
+    return { id: u.id, username: u.username, email: u.email, isAdmin: u.isAdmin, moderates: this.moderates(u), suspended: !!this.db.banned?.[u.id], nationId: n && n.status === 'active' ? n.id : null, pastNation: n && n.status !== 'active' ? n.id : null };
   }
 
   // ---------------- public world ----------------
@@ -382,6 +388,8 @@ export class Game {
       pins: n.pins ?? {},
       repeat: this.repeatable(n),
       unread: this.unread(u.id, n.id),
+      muted: this.w.nations.filter((x) => this.hides(u.id, x.id)).map((x) => x.id),
+      openReports: this.moderates(u) ? this.openReports(u.id).length : 0,
     };
   }
   private repeatable(n: Nation): Order[] {
@@ -452,9 +460,10 @@ export class Game {
   // ---------------- the tick ----------------
   maybeTick() {
     let changed = false;
+    if (!this.root && sweep(this.db, this.deps.now())) { this.deps.save(); changed = true; }
     for (const room of this.db.rooms ?? []) {
       // only build a room's game (and its map) when its day is due
-      if (!room.db.world.outcome && this.deps.now() >= room.db.world.nextTickAt && new Game(room.db, this.roomMap(room.db), this.deps).maybeTick()) changed = true;
+      if (!room.db.world.outcome && this.deps.now() >= room.db.world.nextTickAt && new Game(room.db, this.roomMap(room.db), this.deps, this.db).maybeTick()) changed = true;
     }
     if (!this.w.outcome && this.deps.now() >= this.w.nextTickAt) { this.tick(); return true; }
     return changed;
@@ -691,7 +700,7 @@ export class Game {
     const u = this.requireUser(t);
     const n = this.requireNation(t);
     const conts = new Set(this.w.owner.map((o, i) => (o === n.id ? this.map.regions[i].continent : null)).filter(Boolean) as string[]);
-    const dms = new Set(this.db.messages.filter((m) => m.channel.startsWith('dm:') && this.canRead(n, m.channel)).map((m) => m.channel));
+    const dms = new Set(this.db.messages.filter((m) => m.channel.startsWith('dm:') && this.canRead(n, m.channel) && !this.hides(u.id, m.from)).map((m) => m.channel));
     const list: { id: string; label: string; kind: string; unread: number }[] = [{ id: 'world', label: this.db.worldName ?? 'Terra', kind: 'world', unread: 0 }];
     for (const c of conts) list.push({ id: `region:${channelKeys[c] ?? c}`, label: cap(c), kind: 'region', unread: 0 });
     const co = this.db.coalitions.find((c) => c.members.includes(n.id));
@@ -701,24 +710,25 @@ export class Game {
       list.push({ id: d, label: this.nation(other)?.name ?? '?', kind: 'dm', unread: 0 });
     }
     const reads = this.db.reads[u.id] ?? {};
-    for (const c of list) c.unread = this.db.messages.filter((m) => m.channel === c.id && m.id > (reads[c.id] ?? 0) && m.from !== n.id).length;
+    for (const c of list) c.unread = this.db.messages.filter((m) => m.channel === c.id && m.id > (reads[c.id] ?? 0) && m.from !== n.id && !this.hides(u.id, m.from)).length;
     return list;
   }
   private unread(userId: string, nationId: number) {
     const n = this.nation(nationId)!;
     const reads = this.db.reads[userId] ?? {};
-    return this.db.messages.filter((m) => m.from !== nationId && m.channel !== 'world' && !m.channel.startsWith('region:') && this.canRead(n, m.channel) && m.id > (reads[m.channel] ?? 0)).length;
+    return this.db.messages.filter((m) => m.from !== nationId && m.channel !== 'world' && !m.channel.startsWith('region:') && this.canRead(n, m.channel) && m.id > (reads[m.channel] ?? 0) && !this.hides(userId, m.from)).length;
   }
   messages(t: Caller, a: { channel: string; after?: number }) {
     const u = this.requireUser(t);
     const n = this.requireNation(t);
     if (!this.canRead(n, a.channel)) fail('You cannot read that channel.');
-    const list = this.db.messages.filter((m) => m.channel === a.channel && m.id > Number(a.after ?? 0)).slice(-100);
+    const list = this.db.messages.filter((m) => m.channel === a.channel && m.id > Number(a.after ?? 0) && !this.hides(u.id, m.from)).slice(-100);
     if (list.length) { this.db.reads[u.id] = { ...(this.db.reads[u.id] ?? {}), [a.channel]: list[list.length - 1].id }; }
     return list;
   }
   send(t: Caller, a: { channel?: string; to?: number; body: string }) {
     const n = this.requireNation(t);
+    this.requireVoice(n);
     const body = String(a.body || '').trim().slice(0, 800);
     if (!body) fail('Write something first.');
     let channel = a.channel ?? '';
@@ -727,17 +737,89 @@ export class Game {
       if (!other || other.id === n.id) fail('No such nation.');
       channel = `dm:${Math.min(n.id, other!.id)}-${Math.max(n.id, other!.id)}`;
     }
+    if (channel.startsWith('dm:') && channel.slice(3).split('-').some((id) => this.hides(n.owner!, Number(id)))) fail('You muted this player. Unmute them to write.');
     if (!this.canRead(n, channel)) fail('You cannot write there.');
-    const recent = this.db.messages.filter((m) => m.from === n.id && m.at > this.deps.now() - 60000).length;
-    if (recent >= 20) fail('Slow down: at most 20 messages a minute.');
     this.post(channel, n.id, body);
     this.deps.save();
     return { channel };
   }
 
+  // ---------------- player safety ----------------
+  /** Did this player mute the person who leads (or led) that nation? */
+  private hides(userId: string, nationId: number) {
+    const list = nationId > 0 ? (this.root ?? this.db).mutes?.[userId] : undefined;
+    const who = list?.length ? personOf(this.nation(nationId)) : null;
+    return !!who && list!.includes(who);
+  }
+  /** Everything a nation can put in front of others by writing: chat, coalition names, invitations. */
+  private requireVoice(n: Nation) {
+    const until = this.db.silenced?.[n.owner!] ?? 0;
+    if (until > this.deps.now()) fail(`An admin has blocked you from chat until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC.`);
+    const recent = this.db.messages.filter((m) => m.from === n.id && m.at > this.deps.now() - 60000).length;
+    if (recent >= 20) fail('Slow down: at most 20 messages a minute.');
+  }
+  /** The person leading a nation, for muting and reporting. */
+  private personAt(nation: unknown, me: User) {
+    const n = this.nation(Number(nation)) ?? fail('No such nation.');
+    const who = personOf(n) ?? fail('A computer runs this nation.');
+    if (who === me.id) fail('That is you.');
+    return { n, who };
+  }
+  mute(t: Caller, a: { nation: number }) {
+    const u = this.requireUser(t);
+    const { who } = this.personAt(a.nation, u);
+    const mutes = (this.root ?? this.db).mutes ??= {};
+    const list = mutes[u.id] ??= [];
+    if (list.length >= 500) fail('Your mute list is full.');
+    if (!list.includes(who)) list.push(who);
+    this.deps.save();
+    return { ok: true };
+  }
+  unmute(t: Caller, a: { nation?: number; user?: string }) {
+    const u = this.requireUser(t);
+    const who = a.user !== undefined ? String(a.user) : this.personAt(a.nation, u).who;
+    const mutes = (this.root ?? this.db).mutes;
+    if (mutes?.[u.id]) mutes[u.id] = mutes[u.id].filter((x) => x !== who);
+    this.deps.save();
+    return { ok: true };
+  }
+  myMutes(t: Caller) {
+    const u = this.requireUser(t);
+    const root = this.root ?? this.db;
+    return (root.mutes?.[u.id] ?? []).map((id) => ({ id, username: root.users.find((x) => x.id === id)?.username ?? '?' }));
+  }
+  /** Reports a message, or a nation for its name, motto or flag. The admins of this world see it, unless
+   *  it is about one of them in a private world: then it goes to the admins of the public world. */
+  report(t: Caller, a: { message?: number; nation?: number; reason: Reason; note?: string }) {
+    const u = this.requireUser(t);
+    if (!Object.hasOwn(REASONS, String(a.reason))) fail('Choose a reason.');
+    const m = a.message === undefined ? undefined : this.db.messages.find((x) => x.id === Number(a.message)) ?? fail('That message is no longer available.');
+    if (m && !this.canRead(this.requireNation(t), m.channel)) fail('That message is no longer available.');
+    const { n, who } = this.personAt(m ? m.from : a.nation, u);
+    const target = this.db.users.find((x) => x.id === who);
+    const upstairs = !!this.root && !!target && this.moderates(target);
+    const home = upstairs ? this.root! : this.db;
+    const list = home.reported = pruneReports(home.reported ?? [], this.deps.now());
+    const world = upstairs ? this.db.worldName ?? '' : undefined;
+    const mine = list.filter((r) => r.by === u.id);
+    if (mine.some((r) => !r.closedAt && r.against === who && r.message?.id === m?.id && r.world === world)) fail('You already reported this. An admin will look at it.');
+    if (mine.filter((r) => r.at > this.deps.now() - 86400000).length >= 20) fail('You have sent 20 reports today. Try again tomorrow.');
+    list.push({
+      id: list.reduce((x, r) => Math.max(x, r.id), 0) + 1, at: this.deps.now(), by: u.id, against: who, reason: a.reason, note: String(a.note ?? '').trim().slice(0, 500),
+      nation: { id: n.id, name: n.name, motto: n.motto },
+      ...(m ? { message: { id: m.id, channel: m.channel, body: m.body, at: m.at } } : {}),
+      ...(world !== undefined ? { world } : {}),
+    });
+    this.deps.save();
+    return { ok: true, upstairs };
+  }
+  /** Reports waiting for this admin. Nobody handles a report about themselves. */
+  private openReports(adminId: string) { return (this.db.reported ?? []).filter((r) => !r.closedAt && r.against !== adminId); }
+
   // ---------------- coalitions ----------------
   createCoalition(t: Caller, a: { name: string; color?: string }) {
     const n = this.requireNation(t);
+    this.requireVoice(n);
     if (this.db.coalitions.some((c) => c.members.includes(n.id))) fail('Leave your coalition first.');
     const name = String(a.name || '').trim();
     if (name.length < 3 || name.length > 32) fail('Coalition names are 3 to 32 characters.');
@@ -749,6 +831,7 @@ export class Game {
   }
   inviteToCoalition(t: Caller, a: { nation: number }) {
     const n = this.requireNation(t);
+    this.requireVoice(n);
     const c = this.db.coalitions.find((x) => x.members.includes(n.id)) ?? fail('You are not in a coalition.');
     const other = this.nation(Number(a.nation));
     if (!other || other.status !== 'active') fail('No such nation.');
@@ -781,7 +864,7 @@ export class Game {
   }
   myInvites(t: Caller) {
     const n = this.requireNation(t);
-    return this.db.coalitions.filter((c) => c.invites.includes(n.id)).map((c) => ({ id: c.id, name: c.name }));
+    return this.db.coalitions.filter((c) => c.invites.includes(n.id) && !this.hides(n.owner!, c.founder)).map((c) => ({ id: c.id, name: c.name }));
   }
   private cleanCoalitions() { this.db.coalitions = this.db.coalitions.filter((c) => c.members.length > 0); }
 
@@ -883,9 +966,120 @@ export class Game {
     const me = this.requireAdmin(t);
     const u = this.db.users.find((x) => x.id === String(a.user)) ?? fail('No such player.');
     if (u!.id === me.id && !a.admin) fail('You cannot remove your own admin rights.');
+    if (!a.admin && u === this.db.users[0]) fail('The host stays an admin.');
     u!.isAdmin = !!a.admin;
     this.deps.save();
     return { ok: true };
+  }
+
+  // Who may moderate: admins, and the host of a private world even when they have no admin tools.
+  private moderates(u: User) { return u.isAdmin || (!!this.root && this.db.users[0]?.id === u.id); }
+  private requireModerator(t: Caller) {
+    const u = this.requireUser(t);
+    if (!this.moderates(u)) fail('Only a world admin can do that.');
+    return u;
+  }
+  adminPlayers(t: Caller) {
+    this.requireModerator(t);
+    const banned = this.db.banned ?? {};
+    return {
+      players: this.db.users.filter((u) => !banned[u.id]).map((u) => ({
+        id: u.id, username: u.username, isAdmin: u.isAdmin, moderates: this.moderates(u), nation: u.nationId ? this.nation(u.nationId)?.name ?? null : null,
+        silencedUntil: (this.db.silenced?.[u.id] ?? 0) > this.deps.now() ? this.db.silenced![u.id] : 0,
+      })),
+      removed: Object.entries(banned).map(([id, b]) => ({ id, username: b.username })),
+    };
+  }
+  adminReports(t: Caller) {
+    const me = this.requireModerator(t);
+    const name = (id: string) => (this.root ?? this.db).users.find((x) => x.id === id)?.username ?? '?';
+    return this.openReports(me.id).map((r) => ({
+      ...r, byName: name(r.by), againstName: name(r.against),
+      earlier: this.db.reported!.filter((x) => x.closedAt && x.against === r.against).length,
+      shown: !!r.message && !r.world && this.db.messages.some((m) => m.id === r.message!.id),
+    }));
+  }
+  adminCloseReport(t: Caller, a: { id: number }) {
+    const me = this.requireModerator(t);
+    const r = this.openReports(me.id).find((x) => x.id === Number(a.id)) ?? fail('That report is already closed.');
+    r.closedAt = this.deps.now();
+    this.deps.save();
+    return { ok: true };
+  }
+  adminRemoveMessage(t: Caller, a: { id: number }) {
+    this.requireModerator(t);
+    const at = this.db.messages.findIndex((m) => m.id === Number(a.id) && m.from > 0);
+    if (at < 0) fail('That message is already gone.');
+    this.db.messages.splice(at, 1);
+    if (!this.root) purgeOf(this.db).messages.push(Number(a.id));
+    this.deps.save();
+    return { ok: true };
+  }
+  /** Someone an admin may act against: not themselves, not another admin. */
+  private target(t: Caller, id: unknown) {
+    const me = this.requireModerator(t);
+    const u = this.db.users.find((x) => x.id === String(id)) ?? fail('No such player.');
+    if (u.id === me.id) fail('You cannot do that to yourself.');
+    if (this.root && u === this.db.users[0]) fail('You cannot do that to the host.');
+    if (u.isAdmin) fail('Remove their admin rights first.');
+    return u;
+  }
+  /** hours = 0 lets the player write again. */
+  adminSilence(t: Caller, a: { user: string; hours: number }) {
+    const u = this.target(t, a.user);
+    const hours = Math.max(0, Math.min(24 * 365, Number(a.hours) || 0));
+    const list = this.db.silenced ??= {};
+    if (hours) list[u.id] = this.deps.now() + hours * 3600000;
+    else delete list[u.id];
+    this.deps.save();
+    return { until: list[u.id] ?? 0 };
+  }
+  /** Removes a player; the computer takes over their nation. They can't come back until an admin lets them.
+   *  On the public world, where accounts live, this suspends the whole account. */
+  adminKick(t: Caller, a: { user: string; rename?: boolean }) {
+    const u = this.target(t, a.user);
+    const n = u.nationId ? this.nation(u.nationId) : undefined;
+    if (n && n.owner === u.id) {
+      handOver(this.db, n);
+      n.formerOwner = u.id;
+      if (a.rename) {
+        const used = new Set(this.w.nations.map((x) => x.name));
+        const culture = cultureById(n.culture)!;
+        n.name = culture.nations.find((x) => !used.has(x)) ?? `${culture.name} Republic ${n.id}`;
+        n.motto = '';
+        n.flag = suggestFlags(mulberry32(n.id), n.culture, n.color, 1)[0];
+      }
+      if (n.status === 'active') this.post('world', 0, `The computer now leads ${n.name}.`);
+    }
+    u.nationId = null;
+    if (this.root) this.db.users = this.db.users.filter((x) => x !== u);
+    (this.db.banned ??= {})[u.id] = { username: u.username, at: this.deps.now() };
+    delete this.db.silenced?.[u.id];
+    for (const r of this.db.reported ?? []) if (r.against === u.id) r.closedAt ??= this.deps.now();
+    this.deps.save();
+    return { ok: true };
+  }
+  adminLetBack(t: Caller, a: { user: string }) {
+    this.requireModerator(t);
+    if (!this.db.banned?.[String(a.user)]) fail('That player was not removed.');
+    delete this.db.banned![String(a.user)];
+    this.deps.save();
+    return { ok: true };
+  }
+
+  // ---------------- deleting an account ----------------
+  wasDeleted(id: string) { return this.db.gone?.[id] !== undefined; }
+  /** Erases someone who signed in but never picked a name, so has no profile here. */
+  forgetLogin(id: string, a: { confirm?: string }) {
+    if (String(a?.confirm ?? '').trim().toLowerCase() !== 'delete') fail('Type “delete” to confirm.');
+    eraseEverywhere(this.db, id, this.deps.now());
+    this.deps.save();
+    return { ok: true };
+  }
+  private deleteAccount(u: User, a: { confirm?: string }) {
+    const others = this.db.users.filter((x) => x.id !== u.id && !this.db.banned?.[x.id]);
+    if (u.isAdmin && others.length && !others.some((x) => x.isAdmin)) fail('You are the only admin of the public world. Make someone else an admin first.');
+    return this.forgetLogin(u.id, a);
   }
 
   // ---------------- seeding ----------------
@@ -906,12 +1100,17 @@ export class Game {
 
   // RPC whitelist
   static readonly methods = ['setPin', 'relocate', 'signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'setFlag', 'myState', 'setOrders', 'setReady', 'setStanding',
-    'resolveNow', 'setTickSchedule', 'channels', 'messages', 'send', 'createCoalition', 'inviteToCoalition', 'joinCoalition', 'leaveCoalition', 'myInvites',
+    'resolveNow', 'setTickSchedule', 'channels', 'messages', 'send', 'createCoalition', 'inviteToCoalition', 'joinCoalition', 'leaveCoalition', 'myInvites', ...SAFETY_METHODS,
     'adminOverview', 'adminAdvance', 'adminToMuster', 'adminSetOpenTick', 'adminSetAutoResolve', 'adminSetProtection', 'adminPlaceUnit', 'adminRemoveUnit', 'adminSetOwner', 'adminSetAdmin'] as const;
   async call(method: string, token: Caller, args: any): Promise<any> {
     // The account belongs to the original world. Each membership has its own privileges.
-    if (['listWorlds', 'createWorld', 'joinWorld', 'deleteWorld'].includes(method)) {
+    if (['listWorlds', 'createWorld', 'joinWorld', 'deleteWorld', 'deleteAccount'].includes(method)) {
       const user = this.requireUser(token);
+      if (method === 'deleteAccount') return this.deleteAccount(user, args ?? {});
+      if (this.db.banned?.[user.id]) {
+        if (method === 'listWorlds') return [];
+        fail(SUSPENDED);
+      }
       const rooms = this.db.rooms ??= [];
       const member = (admin: boolean) => ({ ...user, hash: '', email: '', nationId: null, isAdmin: admin });
       if (method === 'createWorld') {
@@ -936,6 +1135,7 @@ export class Game {
       }
       if (method === 'joinWorld') {
         const room = rooms.find(r => r.invite === args?.invite) ?? fail('Invalid invitation code.');
+        if (room.db.banned?.[user.id]) fail('An admin removed you from this world.');
         if (!room.db.users.some(u => u.id === user.id)) {
           room.db.users.push(member(false));
           this.deps.save();
@@ -960,16 +1160,18 @@ export class Game {
     if (args?.roomId && !['signup','login','logout'].includes(method)) {
       const user = this.userBy(token);
       const room = this.db.rooms?.find(r => r.id === args.roomId);
-      if (!user || !room?.db.users.some(u => u.id === user.id)) fail('Select a world you belong to.');
+      if (!user || this.db.banned?.[user.id] || !room?.db.users.some(u => u.id === user.id)) fail('Select a world you belong to.');
       const { roomId, ...rest } = args;
-      const child = new Game(room!.db, this.roomMap(room!.db), this.deps);
+      const child = new Game(room!.db, this.roomMap(room!.db), this.deps, this.db);
       const result = await child.call(method, { uid: user!.id }, rest);
       if (method === 'me') return { ...result, email: user!.email };
       return result;
     }
     if (!(Game.methods as readonly string[]).includes(method)) fail('Unknown action.');
     this.maybeTick();
-    if (this.w.outcome && !['me','world','nationPage','reports','chronicle','myState','channels','messages','send','myInvites','adminOverview','logout','login','signup'].includes(method)) fail('This world has finished.');
+    const caller = this.userBy(token);
+    if (caller && !this.root && this.db.banned?.[caller.id] && !['me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'myState', 'logout', 'login', 'signup'].includes(method)) fail(SUSPENDED);
+    if (this.w.outcome && ![...SAFETY_METHODS as readonly string[], 'me','world','nationPage','reports','chronicle','myState','channels','messages','send','myInvites','adminOverview','logout','login','signup'].includes(method)) fail('This world has finished.');
     return await (this as any)[method](token, args ?? {});
   }
 }
