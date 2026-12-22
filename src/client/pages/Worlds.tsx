@@ -1,12 +1,12 @@
 import { objective, type Outcome } from '../../shared/campaign';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { TopNav } from '../components/Nav';
 import { EraBriefing, WorldSetupForm } from '../components/WorldSetup';
 import { eraById } from '../../shared/eras';
 import { COMPLEXITY, SIZES, type WorldSetup } from '../../shared/setup';
 
-type Room = { outcome?: Outcome; id: string; name: string; invite?: string; members: number; day: number; setup?: WorldSetup };
+type Room = { outcome?: Outcome; id: string; name: string; host?: boolean; invite?: string; members: number; day: number; setup?: WorldSetup };
 const describe = (s?: WorldSetup) => s ? `${eraById(s.era).name} · ${s.map === 'terra' ? 'Terra' : SIZES[s.size].label + ' random map'} · ${COMPLEXITY[s.complexity].label}` : '';
 
 export function Worlds() {
@@ -29,6 +29,25 @@ export function Worlds() {
       setAvailable(true);
     }).catch(e => setError(e.message === 'Unknown action.' ? 'Private worlds are awaiting the server update. You can still enter Terra.' : e.message));
   }, [me, api]);
+  const [doomed, setDoomed] = useState<Room>();
+  const confirmDelete = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (doomed) confirmDelete.current?.showModal(); }, [doomed]);
+  async function remove(room: Room) {
+    setBusy(true);
+    try {
+      await api.call('deleteWorld', { world: room.id });
+      // this tab was playing the deleted world: start again from Terra
+      if (sessionStorage.getItem('dominion.room') === room.id) {
+        sessionStorage.removeItem('dominion.room');
+        location.reload();
+        return;
+      }
+      setRooms(list => list.filter(r => r.id !== room.id));
+      toast(`${room.name} deleted`);
+    } catch (e: any) { toast(e.message); }
+    confirmDelete.current?.close();
+    setBusy(false);
+  }
   function enter(id: string, route = '/found') {
     sessionStorage.setItem('dominion.room', id);
     location.hash = route;
@@ -48,7 +67,7 @@ export function Worlds() {
       <p>Each world has its own nations, messages and clock. You can rule one nation in each.</p>
       {error && <p role="alert" className="error">{error}</p>}
       {creating ? <WorldSetupForm busy={busy} onCancel={() => setCreating(false)} onCreate={(name, setup) => submit('createWorld', name, setup)} /> :
-      <div className="roomLayout"><section><h2>Games</h2>{[{id:'',name:'Terra',members:0,day:0,invite:''}, ...rooms].map(r =>
+      <div className="roomLayout"><section><h2>Games</h2>{[{id:'',name:'Terra',members:0,day:0} as Room, ...rooms].map(r =>
         <article key={r.id}>
           <div><h3>{r.name}</h3>
           {r.id ? 'Day '+r.day+' · '+r.members+' joined' : 'Public world · Medieval · Terra'}
@@ -67,6 +86,7 @@ export function Worlds() {
               catch { window.prompt('Copy this private invitation link', link.href); }
             }}>Copy invitation link</button>
           </details>}</div>
+          {r.host && <button className="btn" aria-label={`Delete ${r.name}`} onClick={() => setDoomed(r)}>Delete</button>}
           <button className="btn primary" onClick={()=>enter(r.id, r.outcome ? "/play" : "/found")}>{r.outcome ? "Results" : "Enter"}</button>
         </article>)}
       </section><aside>{available && !api.demo && <>
@@ -79,6 +99,16 @@ export function Worlds() {
           <label>Join by code<input value={invite} onChange={e=>setInvite(e.target.value)} name="value" required maxLength={48} placeholder="Invitation code"/></label>
           <button disabled={busy} className="btn">Join</button>
         </form></>}</aside></div>}
+      <dialog className="brief" ref={confirmDelete} aria-labelledby="delete-world" onClose={() => setDoomed(undefined)}>
+        {doomed && <>
+          <h2 id="delete-world">Delete {doomed.name}?</h2>
+          <p>Its nations, messages and history will be erased{doomed.members > 2 ? ` for all ${doomed.members} players` : doomed.members === 2 ? ' for both players' : ''}. This can’t be undone.</p>
+          <div className="confirmActions">
+            <button className="btn" autoFocus disabled={busy} onClick={() => confirmDelete.current?.close()}>Keep world</button>
+            <button className="btn danger" disabled={busy} onClick={() => remove(doomed)}>Delete world</button>
+          </div>
+        </>}
+      </dialog>
     </>}
   </main></>;
 }

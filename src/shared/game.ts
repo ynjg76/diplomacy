@@ -914,7 +914,7 @@ export class Game {
     'adminOverview', 'adminAdvance', 'adminToMuster', 'adminSetOpenTick', 'adminSetAutoResolve', 'adminSetProtection', 'adminPlaceUnit', 'adminRemoveUnit', 'adminSetOwner', 'adminSetAdmin'] as const;
   async call(method: string, token: Caller, args: any): Promise<any> {
     // The account belongs to the original world. Each membership has its own privileges.
-    if (['listWorlds', 'createWorld', 'joinWorld'].includes(method)) {
+    if (['listWorlds', 'createWorld', 'joinWorld', 'deleteWorld'].includes(method)) {
       const user = this.requireUser(token);
       const rooms = this.db.rooms ??= [];
       const member = (admin: boolean) => ({ ...user, hash: '', email: '', nationId: null, isAdmin: admin });
@@ -946,9 +946,18 @@ export class Game {
         }
         return { id: room.id };
       }
+      if (method === 'deleteWorld') {
+        // named `world`, not `roomId`: clients add the world being played to every call as roomId
+        const at = rooms.findIndex(r => r.id === args?.world && r.db.users.some(u => u.id === user.id));
+        if (at < 0) fail('You do not belong to that world.');
+        if (rooms[at].db.users[0].id !== user.id) fail('Only the host can delete this world.');
+        rooms.splice(at, 1);
+        this.deps.save();
+        return { ok: true };
+      }
       return rooms.flatMap(r => {
         const u = r.db.users.find(u => u.id === user.id);
-        return u ? [{ id: r.id, name: r.name, invite: u.isAdmin ? r.invite : undefined,
+        return u ? [{ id: r.id, name: r.name, host: r.db.users[0].id === user.id, invite: u.isAdmin ? r.invite : undefined,
           outcome: r.db.world.outcome, day: r.db.world.outcome?.day ?? r.db.world.day, members: r.db.users.length, setup: setupOf(r.db) }] : [];
       });
     }

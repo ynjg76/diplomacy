@@ -15,7 +15,7 @@ npm run build      # builds the website into dist/
 npm start          # serves game + website on http://localhost:8787
 ```
 
-Open <http://localhost:8787>, create an account and select **Worlds**. Enter public Terra, create a private world, or paste an invitation code. Hosts can share a code from **Invite players**. Each tab remembers its own selection.
+Open <http://localhost:8787>, create an account and select **Worlds**. Enter public Terra, create a private world, or paste an invitation code. Hosts can share a code from **Invite players** and remove a world with **Delete**. Each tab remembers its own selection.
 The **first account** created on a new world becomes its admin.
 
 For development with hot reload (website on :5173, API on :8787):
