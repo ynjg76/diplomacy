@@ -40,7 +40,7 @@ function WorldGuide() {
     <p>Simple uses two basic units. Standard adds convoys and any Standard units and rules for the era. Advanced includes the full roster and all era rules.</p>
     <p>Check Orders for two days’ warning of meteors, tornadoes, hurricanes, blizzards and tsunamis when hazards are on. Units starting in affected regions must hold on the event day and can still be attacked.</p>
     <h4>Quick games</h4>
-    <p>A quick game is a short private match, set up under Worlds. The host picks the time between turns, from 1 minute to 7 days, and how the game ends: most cities after a number of turns, a share of all cities, or the last nation standing. It opens as a lobby. Players join with the invitation and choose a nation, and the host starts once enough are in. After that nobody new can join.</p>
+    <p>A quick game is a short private match, set up under Worlds. The host picks the time between turns, from 1 minute to 7 days, and how the game ends: most cities after a number of turns, a share of all cities, or the last nation standing. It opens as a lobby. Players join with the invitation and choose a nation, and the host starts once enough are in. After that nobody new can join. If no player gives orders for 30 minutes and at least 6 turns, the game ends and the nation with the most cities wins.</p>
     <p>Each turn gets its full time and ends early when every player seals. There is no newcomer protection, no hazards and no admin tools, and the muster comes every 3 turns. If all players stop giving orders for 6 turns (at least 30 minutes), the nation with the most cities wins.</p>
     <h4>Victory</h4>
     {world && <p><b>{world.name}</b> · {objective(setup)}</p>}
@@ -264,12 +264,12 @@ export const CHAPTERS: Chapter[] = [
     </>),
   },
   {
-    id: 'safety', title: 'Protection and endings', summary: 'New players, falling and going quiet.',
+    id: 'safety', title: 'Protection and endings', summary: 'New players, falling and time away.',
     body: () => (<>
       <dl className="ctl">
         <dt>Protection</dt><dd>Except in quick games, for the first 3 days other players cannot attack you and you cannot attack them. You can attack free cities. Protection also blocks direct attacks between you and computer nations.</dd>
         <dt>Falling</dt><dd>Lose your last holding and your nation falls. You can found a new one the next day.</dd>
-        <dt>Going quiet</dt><dd>Seven days without orders and your nation goes dormant: its units vanish and its cities become free again.</dd>
+        <dt>Time away</dt><dd>Your nation stays yours however long you are away. Units without orders hold, so rivals can still attack and take your cities.</dd>
         <dt>Joining</dt><dd>Choose a culture with a free starting spot. The seven cultures are {CULTURES.map((c) => c.name).join(', ')}.</dd>
       </dl>
     </>),

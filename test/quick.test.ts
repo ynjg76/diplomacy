@@ -146,7 +146,7 @@ describe('the turn clock', () => {
 });
 
 describe('end conditions', () => {
-  const nation = (id: number, last = 5, bot = false) => ({ id, name: `N${id}`, bot, lastOrdersDay: last });
+  const nation = (id: number, bot = false) => ({ id, name: `N${id}`, bot });
   const q = (r: Partial<QuickRules>) => normalizeQuick(r, 'skirmish');
 
   it('most cities wins when the turns run out, and the game then stops', async () => {
@@ -163,6 +163,17 @@ describe('end conditions', () => {
     await expect(as('Ada', 'setOrders', { orders: [] })).rejects.toThrow(/finished/);
   });
 
+  it('an abandoned game ends itself, counting from the last orders', async () => {
+    const { g, room, clock, as } = await started({ goal: 'last', turns: 0 });
+    const turn = () => { clock.now += 5 * MIN; g.maybeTick(); };
+    turn(); turn();
+    await as('Bo', 'setOrders', { orders: [] });
+    for (let i = 0; i < 6; i++) { expect(room.db.world.outcome).toBeUndefined(); turn(); }
+    expect(room.db.world.outcome).toBeUndefined();
+    turn();
+    expect(room.db.world.outcome?.day).toBe(9);
+  });
+
   it('a share of the cities wins at once', () => {
     const rules = q({ goal: 'share', share: 50, turns: 0 });
     expect(finishQuick(rules, 5, 20, { 1: 9, 2: 3 }, [nation(1), nation(2)])).toBeUndefined();
@@ -171,17 +182,17 @@ describe('end conditions', () => {
 
   it('last nation standing runs until one is left, or to its turn limit', () => {
     const rules = q({ goal: 'last', turns: 0 });
-    expect(finishQuick(rules, 500, 20, { 1: 19, 2: 1 }, [nation(1, 500), nation(2, 500)])).toBeUndefined();
+    expect(finishQuick(rules, 500, 20, { 1: 19, 2: 1 }, [nation(1), nation(2)])).toBeUndefined();
     expect(finishQuick(rules, 5, 20, { 1: 19 }, [nation(1), nation(2)])?.headline).toBe('N1 is the last nation standing.');
-    expect(finishQuick(q({ goal: 'last', turns: 12 }), 12, 20, { 1: 4, 2: 3 }, [nation(1, 12), nation(2, 12)])?.winners).toEqual([1]);
+    expect(finishQuick(q({ goal: 'last', turns: 12 }), 12, 20, { 1: 4, 2: 3 }, [nation(1), nation(2)])?.winners).toEqual([1]);
   });
 
   it('ends when no player is left or every player has gone quiet', () => {
     const rules = q({ goal: 'last', turns: 0, minutes: 5 });
-    expect(finishQuick(rules, 5, 20, { 2: 4, 3: 6 }, [nation(1), nation(2, 5, true), nation(3, 5, true)])?.winners).toEqual([3]);
-    const both = [nation(1, 4), nation(2, 3)];
-    expect(finishQuick(rules, 9, 20, { 1: 3, 2: 4 }, both)).toBeUndefined();
-    expect(finishQuick(rules, 10, 20, { 1: 3, 2: 4 }, both)?.winners).toEqual([2]);
+    expect(finishQuick(rules, 5, 20, { 2: 4, 3: 6 }, [nation(1), nation(2, true), nation(3, true)])?.winners).toEqual([3]);
+    const both = [nation(1), nation(2)];
+    expect(finishQuick(rules, 9, 20, { 1: 3, 2: 4 }, both, 4)).toBeUndefined();
+    expect(finishQuick(rules, 10, 20, { 1: 3, 2: 4 }, both, 4)?.winners).toEqual([2]);
     expect([1, 5, 60].map(idleTurns)).toEqual([30, 6, 6]);
   });
 

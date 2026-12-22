@@ -23,7 +23,7 @@ describe('order advice', () => {
     const { db, city, a, b } = scene();
     const g = new Game(db, map, { now: () => Date.UTC(2026, 11, 17, 10), hash: async () => '', verify: async () => false, token: () => 't', save: () => {} });
     db.users.push({ id: 'u', username: 'Ada', email: '', hash: '', isAdmin: true, createdAt: 0, nationId: 1 });
-    db.world.nations.push({ id: 1, name: 'Testland', motto: '', color: '#aa3333', flag: { field: '#aa3333', division: 'plain', second: '#fff', charge: 'none', chargeColor: '#fff' }, culture: 'keshi', owner: 'u', bot: false, foundedDay: 1, status: 'active', protectedUntil: 1, lastOrdersDay: 1, home: [a] });
+    db.world.nations.push({ id: 1, name: 'Testland', motto: '', color: '#aa3333', flag: { field: '#aa3333', division: 'plain', second: '#fff', charge: 'none', chargeColor: '#fff' }, culture: 'keshi', owner: 'u', bot: false, foundedDay: 1, status: 'active', protectedUntil: 1, home: [a] });
     db.world.nextNationId = 2;
     // a far-away holding so the test nation does not fall for owning none
     db.world.owner[map.regions.find((r) => r.holding && r.id !== city)!.id] = 1;

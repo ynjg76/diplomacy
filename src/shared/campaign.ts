@@ -16,8 +16,8 @@ export function objective(setup?: WorldSetup) {
   return setup?.victory === 'timed' ? 'Most holdings after ' + setup.duration + ' days' : goals[setup?.victory ?? 'sandbox'];
 }
 
-export function finish(s: WorldSetup, day: number, total: number, scores: Record<number, number>, nations: Nation[], coalitions: Coalition[]): Outcome | undefined {
-  if (s.quick) return finishQuick(s.quick, day, total, scores, nations);
+export function finish(s: WorldSetup, day: number, total: number, scores: Record<number, number>, nations: Nation[], coalitions: Coalition[], lastPlayed = day): Outcome | undefined {
+  if (s.quick) return finishQuick(s.quick, day, total, scores, nations, lastPlayed);
   if (!total || !s.victory || s.victory === 'sandbox') return;
   const active = nations.filter(n => scores[n.id] > 0);
   if (s.victory === 'coalition') {

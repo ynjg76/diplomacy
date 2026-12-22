@@ -58,12 +58,12 @@ export function quickObjective(q: QuickRules) {
     : q.goal === 'share' ? `First to ${q.share}% of cities${limit}` : `Last nation standing${limit}`;
 }
 
-interface Contender { id: number; name: string; bot: boolean; lastOrdersDay: number }
-export function finishQuick(q: QuickRules, turn: number, total: number, scores: Record<number, number>, nations: Contender[]): Outcome | undefined {
+interface Contender { id: number; name: string; bot: boolean }
+export function finishQuick(q: QuickRules, turn: number, total: number, scores: Record<number, number>, nations: Contender[], lastPlayed = turn): Outcome | undefined {
   const alive = nations.filter((n) => scores[n.id] > 0);
   const players = alive.filter((n) => !n.bot);
   const top = Math.max(0, ...alive.map((n) => scores[n.id]));
-  const idle = turn - Math.max(0, ...players.map((n) => n.lastOrdersDay)) >= idleTurns(q.minutes);
+  const idle = turn - lastPlayed >= idleTurns(q.minutes);
   const over = alive.length < 2 || !players.length || idle || (q.turns > 0 && turn >= q.turns)
     || (q.goal === 'share' && top * 100 >= total * q.share);
   if (!over) return;

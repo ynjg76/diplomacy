@@ -294,7 +294,7 @@ export function Play() {
     return (
       <div className="authwrap"><div className="card deckle authcard">
         <h2>{my.pastNation ? `${my.pastNation.name} is no more` : 'No nation yet'}</h2>
-        <p>{my.pastNation ? 'Your nation has fallen or gone dormant. Every ending is a beginning: found a new one.' : 'Found a nation to start playing.'}</p>
+        <p>{my.pastNation ? 'Your nation has fallen. Every ending is a beginning: found a new one.' : 'Found a nation to start playing.'}</p>
         <button className="btn primary" onClick={() => go('/found')}>Found a nation</button>
       </div></div>
     );

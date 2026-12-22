@@ -16,7 +16,6 @@ import { hazardGap, mapFor, normalizeSetup, rulesFor, setupOf, SIZES, tracksHeld
 import { eraseEverywhere, handOver, personOf, pruneReports, purgeOf, REASONS, SAFETY_METHODS, sweep, type PlayerReport, type Reason, type Safety } from './safety.ts';
 
 export const PROTECTION_DAYS = 3;
-export const DORMANT_AFTER = 7;
 export const MUSTER_EVERY = 7;
 
 export const hazards = ['Meteor', 'Tornado', 'Hurricane', 'Blizzard', 'Tsunami'] as const;
@@ -49,8 +48,8 @@ export interface Nation {
   owner: string | null; bot: boolean;
   /** Who led it before an admin removed them and the computer took over. */
   formerOwner?: string;
-  foundedDay: number; status: 'active' | 'dormant' | 'fallen';
-  protectedUntil: number; lastOrdersDay: number; home: number[];
+  foundedDay: number; status: 'active' | 'fallen';
+  protectedUntil: number; home: number[];
 }
 export interface User { id: string; username: string; email: string; hash: string; isAdmin: boolean; createdAt: number; nationId: number | null }
 export interface Message { id: number; channel: string; from: number; body: string; at: number }
@@ -80,6 +79,8 @@ export interface Db extends Safety {
   setup?: WorldSetup;
   /** A quick game that is still gathering players. Removed when the host starts it. */
   lobby?: boolean;
+  /** Quick games: the last turn any player gave orders, so an abandoned game can end. */
+  lastPlayed?: number;
   rooms?: { id: string; name: string; invite: string; db: Db }[];
   weather?: ReturnType<typeof forecast>;
   version: number; mapSeed: number;
@@ -380,7 +381,7 @@ export class Game {
     const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : culture.pigment;
     const n: Nation = {
       id: this.w.nextNationId++, name, motto: String(a.motto || '').slice(0, 60), color, flag: sanitizeFlag(a.flag, color), culture: culture.id,
-      capital: group[0], owner, bot, foundedDay: this.w.day, status: 'active', protectedUntil: this.w.day + (this.setup.quick ? 0 : PROTECTION_DAYS), lastOrdersDay: this.w.day, home: group,
+      capital: group[0], owner, bot, foundedDay: this.w.day, status: 'active', protectedUntil: this.w.day + (this.setup.quick ? 0 : PROTECTION_DAYS), home: group,
     };
     this.w.nations.push(n);
     this.w.units = this.w.units.filter((u) => !group.includes(u.region));
@@ -408,6 +409,7 @@ export class Game {
     const { bots, size, seed } = this.setup;
     if (bots !== 'none') this.seedBots(botCount(bots, size), seed);
     delete this.db.lobby;
+    this.played();
     this.w.nextTickAt = nextTick(this.db.settings, this.deps.now());
     this.post('world', 0, `The game begins. Each turn lasts ${duration(this.setup.quick!.minutes)}, or less when everyone seals.`);
     this.deps.save();
@@ -425,7 +427,9 @@ export class Game {
   }
   /** Takes a nation off the board before the game starts and frees its cities. */
   private withdraw(n: Nation) {
-    this.releaseNation(n, true);
+    const land = this.w.owner.flatMap((o, i) => (o === n.id && this.map.regions[i].holding ? [i] : []));
+    this.releaseNation(n);
+    for (const region of land) if (!this.w.units.some((u) => u.region === region)) this.w.units.push({ region, nation: 0, type: 'legion' });
     this.w.nations = this.w.nations.filter((x) => x !== n);
     delete this.db.standing[n.id];
     this.post('world', 0, `${n.name} withdraws before the game begins.`);
@@ -473,7 +477,7 @@ export class Game {
       else { clean.push(o); seen.add(o.unit); }
     }
     this.db.orders[n.id] = clean;
-    n.lastOrdersDay = this.w.day;
+    this.played();
     this.deps.save();
     return { orders: clean, errors };
   }
@@ -485,7 +489,7 @@ export class Game {
       if (errors.length) fail(errors[0].error);
     }
     this.db.ready[n.id] = !!a.ready;
-    n.lastOrdersDay = this.w.day;
+    this.played();
     if (this.db.ready[n.id] && this.allSealed()) {
       const day = this.w.day;
       this.tick();
@@ -560,7 +564,7 @@ export class Game {
     const nationName = (id: number) => (id === 0 ? 'free city' : this.nation(id)?.name ?? '?');
 
     // 1. bots write orders
-    for (const n of w.nations) if (n.bot && n.status === 'active') { this.db.orders[n.id] = botOrders(this, n); n.lastOrdersDay = day; }
+    for (const n of w.nations) if (n.bot && n.status === 'active') this.db.orders[n.id] = botOrders(this, n);
     // 2. gather + re-validate everything
     const ctx = this.ctx();
     const all: Order[] = [];
@@ -641,18 +645,14 @@ export class Game {
       announcements.push(news);
       this.post('world', 0, news);
     }
-    // 6. falls, dormancy
+    // 6. falls
     const headlines: string[] = [];
     for (const n of w.nations) {
       if (n.status !== 'active') continue;
       if (this.holdingsOf(n.id) === 0) {
         n.status = 'fallen';
-        this.releaseNation(n, false);
+        this.releaseNation(n);
         headlines.push(`${n.name} has fallen. Its last holding is gone.`);
-      } else if (!n.bot && day - n.lastOrdersDay >= DORMANT_AFTER) {
-        n.status = 'dormant';
-        this.releaseNation(n, true);
-        headlines.push(`${n.name} falls silent. Its cities declare themselves free.`);
       }
     }
 
@@ -720,7 +720,7 @@ export class Game {
       if (to !== previous[region]) changes.push({ region, from: previous[region], to });
     });
     lines.unshift(...announcements);
-    w.outcome = finish(this.setup, day, map.regions.filter(r => r.holding).length, holdings, w.nations, this.db.coalitions);
+    w.outcome = finish(this.setup, day, map.regions.filter(r => r.holding).length, holdings, w.nations, this.db.coalitions, this.db.lastPlayed);
     if (w.outcome) lines.unshift(w.outcome.headline);
     const report: DayReport = {
       changes,
@@ -743,14 +743,11 @@ export class Game {
     this.deps.save();
     return report;
   }
-  private releaseNation(n: Nation, garrison: boolean) {
+  private played() { if (this.setup.quick) this.db.lastPlayed = this.w.day; }
+  private releaseNation(n: Nation) {
     const w = this.w;
     w.units = w.units.filter((u) => u.nation !== n.id);
-    w.owner.forEach((o, i) => {
-      if (o !== n.id) return;
-      w.owner[i] = 0;
-      if (garrison && this.map.regions[i].holding && !w.units.some((u) => u.region === i)) w.units.push({ region: i, nation: 0, type: 'legion' });
-    });
+    w.owner.forEach((o, i) => { if (o === n.id) w.owner[i] = 0; });
     for (const c of this.db.coalitions) c.members = c.members.filter((m) => m !== n.id);
   }
 
