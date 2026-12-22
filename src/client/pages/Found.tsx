@@ -57,7 +57,7 @@ export function Found() {
     try {
       await api.call('found', { culture, region: spot?.region, name, motto, color, flag });
       await Promise.all([refreshMe(), refreshWorld()]);
-      toast(`${name} is founded. Protection lasts 3 days.`);
+      toast(`${name} is founded. ${world?.setup.quick ? 'You are in the lobby.' : 'Protection lasts 3 days.'}`);
       go('/play');
     } catch (x: any) { setErr(x.message); }
   };

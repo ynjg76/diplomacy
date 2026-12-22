@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { prefs, useApp, type WorldView } from '../state';
 import { objective, pins, type Pin } from '../../shared/campaign';
+import { turnWord } from '../../shared/quick';
 import type { DayReport } from '../../shared/game';
 import { HistoryTab } from './Panels';
 import { TopNav } from './Nav';
@@ -46,7 +47,7 @@ export function Results({ world }: { world: WorldView }) {
   const mine = me?.nationId ?? me?.pastNation;
   const [replay, setReplay] = useState<DayReport | null>(null);
   return <><TopNav/><main className="page">
-    <p className="eyebrow">{world.name}, final standings on day {result.day}</p>
+    <p className="eyebrow">{world.name}, final standings on {turnWord(world.setup).toLowerCase()} {result.day}</p>
     <h1>{result.headline}</h1>
     <p>{objective(world.setup)}</p>
     {mine && <details><summary>Review the final turns</summary>
@@ -89,8 +90,8 @@ export function Briefing({ id, founded, unread, replay, request }: {
   const net = changes && changes.filter(c => c.to === id).length - changes.filter(c => c.from === id).length;
   return <dialog className="brief" ref={dialog} aria-label="Daily report">
     {report && <>
-      <p className="eyebrow">{world?.name}, day {report.day}</p>
-      <h2>Daily report</h2>
+      <p className="eyebrow">{world?.name}, {turnWord(world?.setup).toLowerCase()} {report.day}</p>
+      <h2>{world?.setup.quick ? 'Turn report' : 'Daily report'}</h2>
       <div className="recordGrid">{[
         ['Orders succeeded', orders.filter(r => r.success).length],
         ['Orders failed', orders.filter(r => !r.success).length],
@@ -134,7 +135,7 @@ export function MapNotes({ region, markers, update, locate, id }: {
       </label>
     </>}
     {Object.entries(markers).map(([r, pin]) => <button key={r} className="btn small" onClick={() => locate(+r)}>{pin} · {map.regions[+r].name}</button>)}
-    {world.changes?.length > 0 && <details><summary>Day {world.lastDay} · Border changes</summary>
+    {world.changes?.length > 0 && <details><summary>{turnWord(world.setup)} {world.lastDay} · Border changes</summary>
       {world.changes.map(c => <button key={c.region} className="btn small" onClick={() => locate(c.region)}>
         {map.regions[c.region].name} · {world.nations.find(n => n.id === c.from)?.name ?? 'Free'} → {world.nations.find(n => n.id === c.to)?.name ?? 'Free'}
       </button>)}

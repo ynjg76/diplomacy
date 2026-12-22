@@ -10,6 +10,7 @@ import { adjacentFor } from '../../shared/mapgen.ts';
 import { orderWarnings, plannedStrength } from '../../shared/rules.ts';
 import { rulesFor, setupOf } from '../../shared/setup.ts';
 import { basicUnit, eraById, roster, specOf } from '../../shared/eras.ts';
+import { turnWord } from '../../shared/quick.ts';
 import { cultureById } from '../../shared/names.ts';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -60,7 +61,7 @@ export function OrdersTab({ my, units, orders, selected, world, actions, onSelec
   return (
     <div className="orders-panel">
       <header className="op-head">
-        <h3>Orders for day {world.day}</h3>
+        <h3>Orders for {turnWord(setup).toLowerCase()} {world.day}</h3>
         <small>{units.length === 0 ? 'No units on the board' : done === units.length ? 'Every unit has an order' : 'Units with orders'}
           {units.length > 0 && <span>{done} / {units.length}</span>}
         </small>
@@ -108,7 +109,7 @@ export function OrdersTab({ my, units, orders, selected, world, actions, onSelec
         </div>
       )}
       <p className="objective">{objective(setup)}</p>
-      <h3 className="op-sub">Muster {world.daysToMuster === 0 ? 'is at today’s tick' : `in ${world.daysToMuster} day${world.daysToMuster === 1 ? '' : 's'}`}</h3>
+      <h3 className="op-sub">Muster {world.daysToMuster === 0 ? `is at the end of this ${turnWord(setup).toLowerCase()}` : `in ${world.daysToMuster} ${turnWord(setup).toLowerCase()}${world.daysToMuster === 1 ? '' : 's'}`}</h3>
       <p style={{ fontSize: '0.9rem', margin: '0.2rem 0 0.6rem' }}>
         {balance > 0 ? `You hold ${n.holdings} holdings and have ${n.units} units: you can raise ${balance} at free home holdings.`
           : balance < 0 ? `You hold ${n.holdings} holdings but have ${n.units} units: ${-balance} will be disbanded, farthest from home first.`
@@ -224,7 +225,7 @@ export function HistoryTab({ myId, replay, onReplay }: { myId: number; replay: D
         return (
           <div key={r.day} className="daycard">
             <button className="daySummary" aria-expanded={open === r.day} onClick={() => setOpen(open === r.day ? null : r.day)}>
-              <span>Day {r.day}{r.muster ? ' · Muster' : ''}</span>
+              <span>{turnWord(world?.setup)} {r.day}{r.muster ? ' · Muster' : ''}</span>
               <span className="muted" style={{ fontWeight: 400, fontSize: '0.8rem' }}>{new Date(r.resolvedAt).toLocaleDateString()}</span>
             </button>
             {open === r.day && (

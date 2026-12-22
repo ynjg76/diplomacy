@@ -4,6 +4,7 @@ import { TopNav } from '../components/Nav.tsx';
 import { Flag, Icon } from '../components/Art.tsx';
 import { SafetyDialog } from '../components/Safety.tsx';
 import { FlagDialog } from '../components/FlagMaker.tsx';
+import { turnWord } from '../../shared/quick.ts';
 import { cultureById, CULTURES } from '../../shared/names.ts';
 
 export function Chronicle() {
@@ -16,14 +17,14 @@ export function Chronicle() {
       <TopNav />
       <div className="page">
         <h1 style={{ textAlign: 'center', margin: '0.6rem 0 0.2rem' }}>Chronicle</h1>
-        <p className="muted" style={{ textAlign: 'center', fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{world?.name} · Day {world?.outcome?.day ?? world?.day ?? '…'}</p>
+        <p className="muted" style={{ textAlign: 'center', fontFamily: 'var(--serif)', fontStyle: 'italic' }}>{world?.name} · {turnWord(world?.setup)} {world?.outcome?.day ?? world?.day ?? '…'}</p>
         <hr className="rule" />
         <div className="infoGrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2.5rem' }}>
           <div>
-            {days.length === 0 && <p className="muted">The first report will appear after day one.</p>}
+            {days.length === 0 && <p className="muted">The first report will appear after the first {turnWord(world?.setup).toLowerCase()}.</p>}
             {days.map((d) => (
               <article key={d.day} className="chronicle-day">
-                <div><div className="d">Day {d.day}</div><small className="muted">{new Date(d.resolvedAt).toLocaleDateString()}{d.muster ? ' · Muster' : ''}</small></div>
+                <div><div className="d">{turnWord(world?.setup)} {d.day}</div><small className="muted">{new Date(d.resolvedAt).toLocaleDateString()}{d.muster ? ' · Muster' : ''}</small></div>
                 <div><h3>{d.headlines[0]}</h3>{d.headlines.slice(1).map((h, i) => <p key={i}>{h}</p>)}</div>
               </article>
             ))}
@@ -74,7 +75,7 @@ export function NationPage({ id }: { id: number }) {
           {editing && <FlagDialog nation={n} onClose={() => setEditing(false)} onSaved={(flag) => setD({ ...d, nation: { ...n, flag } })} />}
           <div>
             <h1 style={{ fontSize: '3rem', margin: '0 0 0.3rem' }}>{n.name}</h1>
-            <p className="muted" style={{ margin: '0 0 0.4rem' }}>{c?.name} nation, founded day {n.foundedDay}{n.bot ? ', computer-run' : n.ownerName ? `, led by ${n.ownerName}` : ''}</p>
+            <p className="muted" style={{ margin: '0 0 0.4rem' }}>{c?.name} nation{world?.setup.quick ? '' : `, founded day ${n.foundedDay}`}{n.bot ? ', computer-run' : n.ownerName ? `, led by ${n.ownerName}` : ''}</p>
             {n.motto && <p style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontSize: '1.2rem', margin: 0 }}>“{n.motto}”</p>}
             <p className="muted" style={{ margin: '0.4rem 0 0' }}>{n.status !== 'active' ? 'This nation has fallen.' : `${n.holdings} holdings · ${n.units} units${co ? ` · member of ${co.name}` : ''}`}</p>
             {me && n.ownerName && !n.bot && n.ownerName !== me.username && <button className="btn small" style={{ marginTop: 10 }} onClick={() => setReporting(true)}>Mute or report</button>}
@@ -89,7 +90,7 @@ export function NationPage({ id }: { id: number }) {
             ['Peak territory', d.records.peakLand], ['Largest military', d.records.army],
             ['Holdings taken', d.records.taken], ['Holdings lost', d.records.lost],
             ['Successful attacks', d.records.attacks],
-            ['Days survived', n.status !== 'active' && !d.records.ended ? 'Unknown' : Math.max(0, (d.records.ended ?? (world?.day ?? n.foundedDay) - 1) - n.foundedDay + 1)]
+            [`${turnWord(world?.setup)}s survived`, n.status !== 'active' && !d.records.ended ? 'Unknown' : Math.max(0, (d.records.ended ?? (world?.day ?? n.foundedDay) - 1) - n.foundedDay + 1)]
           ].map(([label, value]) => <div key={label}><strong>{value}</strong>{label}</div>)}</div>
           <p className="muted">Records use available reports from day {d.records.since}. Territory peaks track recorded borders. Successful attacks are moves into previously occupied enemy or garrison regions.</p>
         </>}
@@ -108,7 +109,7 @@ export function NationPage({ id }: { id: number }) {
             <div className="eyebrow">Recent conquests and losses</div>
             <ul style={{ paddingLeft: '1.1rem', fontFamily: 'var(--serif)' }}>
               {d.events.slice().reverse().slice(0, 10).map((e: any, i: number) => (
-                <li key={i}>Day {e.day}: {e.to === n.id ? `took ${map.regions[e.region].name}${e.from ? ` from ${world?.nations.find((x) => x.id === e.from)?.name}` : ' (free city)'}` : `lost ${map.regions[e.region].name} to ${world?.nations.find((x) => x.id === e.to)?.name}`}</li>
+                <li key={i}>{turnWord(world?.setup)} {e.day}: {e.to === n.id ? `took ${map.regions[e.region].name}${e.from ? ` from ${world?.nations.find((x) => x.id === e.from)?.name}` : ' (free city)'}` : `lost ${map.regions[e.region].name} to ${world?.nations.find((x) => x.id === e.to)?.name}`}</li>
               ))}
               {d.events.length === 0 && <li className="muted">Nothing yet.</li>}
             </ul>

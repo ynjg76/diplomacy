@@ -11,6 +11,7 @@ import { mulberry32, pick, shuffle } from './rng.ts';
 import { botOrders } from './bots.ts';
 import { sanitizeFlag, suggestFlags, type Flag } from './flags.ts';
 import { eraById, roster, specOf } from './eras.ts';
+import { QUICK_MUSTER, QUICK_SEATS, duration, turnWord, type QuickSize } from './quick.ts';
 import { hazardGap, mapFor, normalizeSetup, rulesFor, setupOf, SIZES, tracksHeld, type WorldSetup } from './setup.ts';
 import { eraseEverywhere, handOver, personOf, pruneReports, purgeOf, REASONS, SAFETY_METHODS, sweep, type PlayerReport, type Reason, type Safety } from './safety.ts';
 
@@ -76,6 +77,10 @@ export interface Db extends Safety {
   worldName?: string;
   /** How this world was set up (era, map, size, complexity). Missing = Terra, Medieval, Standard. */
   setup?: WorldSetup;
+  /** A quick game that is still gathering players. Removed when the host starts it. */
+  lobby?: boolean;
+  /** Quick games: the last turn any player gave orders, so an abandoned game can end. */
+  lastPlayed?: number;
   rooms?: { id: string; name: string; invite: string; db: Db }[];
   weather?: ReturnType<typeof forecast>;
   version: number; mapSeed: number;
@@ -85,6 +90,8 @@ export interface Db extends Safety {
   reads: Record<string, Record<string, number>>; // userId -> channel -> last read message id
   settings: {
     tickHourUtc: number; tickMinuteUtc: number; tickEveryMinutes: number; openTick: boolean;
+    /** Every turn gets the full interval from the moment it opens, instead of ending on the clock. */
+    rolling?: boolean;
     /** The day resolves only when the host resolves it (or every player seals). */
     manual?: boolean;
     /** Resolve the day as soon as every active player has sealed their orders. Missing = on. */
@@ -128,7 +135,7 @@ export function newDb(map: GameMap, now: number, settings?: Partial<Db['settings
 
 export function nextTick(s: Db['settings'], now: number): number {
   if (s.manual) return now + 3650 * 86400000;
-  if (s.tickEveryMinutes > 0) { const p = s.tickEveryMinutes * 60000; return Math.floor(now / p) * p + p; }
+  if (s.tickEveryMinutes > 0) { const p = s.tickEveryMinutes * 60000; if (s.rolling) return now + p; return Math.floor(now / p) * p + p; }
   const d = new Date(now);
   const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), s.tickHourUtc, s.tickMinuteUtc);
   return t > now ? t : t + 86400000;
@@ -168,7 +175,11 @@ export class Game {
   /** The map of a private world. */
   private roomMap(db: Db) { return mapFor(setupOf(db), this.map); }
   holdingsOf(id: number) { return this.map.regions.filter((r) => r.holding && this.w.owner[r.id] === id).length; }
-  isMusterDay(day = this.w.day) { return day % MUSTER_EVERY === 0; }
+  private get musterEvery() { return this.setup.quick ? QUICK_MUSTER : MUSTER_EVERY; }
+  isMusterDay(day = this.w.day) { return day % this.musterEvery === 0; }
+  private daysToMuster() { return (this.musterEvery - (this.w.day % this.musterEvery)) % this.musterEvery; }
+  private seats() { return QUICK_SEATS[this.setup.size as QuickSize]; }
+  private playerNations() { return this.w.nations.filter((n) => !n.bot && n.status === 'active'); }
 
   // ---------------- accounts ----------------
   async signup(_t: Caller, a: { username: string; email: string; password: string }) {
@@ -234,8 +245,12 @@ export class Game {
     const nations = this.w.nations.map((n) => this.publicNation(n));
     return {
       day: this.w.day, nextTickAt: this.w.nextTickAt, now: this.deps.now(), muster: this.isMusterDay(),
-      daysToMuster: (MUSTER_EVERY - (this.w.day % MUSTER_EVERY)) % MUSTER_EVERY,
+      daysToMuster: this.daysToMuster(),
       outcome: this.w.outcome,
+      lobby: this.db.lobby ? {
+        seats: this.seats(), hostId: this.db.users[0]?.id,
+        players: this.db.users.map((u) => ({ id: u.id, username: u.username, nationId: u.nationId })),
+      } : undefined,
       changes: last?.changes ?? [],
       name: this.db.worldName ?? "Terra",
       setup: this.setup,
@@ -315,24 +330,31 @@ export class Game {
     const ownedRegions = this.w.owner.map((o, i) => (o > 0 ? i : -1)).filter((i) => i >= 0);
     const danger = bfs(this.map, [...occupied, ...ownedRegions]);
     const free = this.map.regions.filter((r) => r.holding && this.w.owner[r.id] === 0 && !this.w.units.some((u) => u.region === r.id && u.nation > 0));
-    const spots = free
-      .filter((r) => danger[r.id] < 0 || danger[r.id] >= 3)
-      .map((r) => ({ r, group: this.startGroup(r.id) }))
+    const apart = (gap: number, overseas = false) => free
+      .filter((r) => danger[r.id] < 0 || danger[r.id] >= gap)
+      .map((r) => ({ r, group: this.startGroup(r.id, overseas) }))
       .filter((s) => s.group.length === 3);
+    let spots = apart(3);
+    // a quick game must have room for everyone it let in, even on a cramped map
+    if (this.setup.quick) for (const [gap, overseas] of [[2, false], [1, false], [2, true], [1, true]] as const) {
+      if (!spots.length) spots = apart(gap, overseas);
+    }
     const own = spots.filter((s) => s.r.culture === c.id);
     const list = (own.length ? own : spots).slice();
     shuffle(mulberry32(this.w.day * 31 + c.id.length), list);
     return list.slice(0, 6).map((s) => ({ region: s.r.id, name: s.r.name, holdings: s.group, frontier: s.r.culture !== c.id }));
   }
-  private startGroup(start: number): number[] {
-    const d = bfs(this.map, [start], (r) => this.map.regions[r].type === 'land');
+  /** A start and its two nearest free cities: close by over land, or anywhere when overseas. */
+  private startGroup(start: number, overseas = false): number[] {
+    const d = bfs(this.map, [start], (r) => overseas || this.map.regions[r].type === 'land');
     const near = this.map.regions
-      .filter((r) => r.holding && r.id !== start && d[r.id] > 0 && d[r.id] <= 3 && this.w.owner[r.id] === 0 && !this.w.units.some((u) => u.region === r.id && u.nation > 0))
+      .filter((r) => r.holding && r.id !== start && d[r.id] > 0 && (overseas || d[r.id] <= 3) && this.w.owner[r.id] === 0 && !this.w.units.some((u) => u.region === r.id && u.nation > 0))
       .sort((a, b) => d[a.id] - d[b.id]);
     return near.length >= 2 ? [start, near[0].id, near[1].id] : [start];
   }
   found(t: Caller, a: { culture: string; region: number; name: string; motto?: string; color: string; flag: Flag }) {
     const user = this.requireUser(t);
+    if (this.setup.quick && !this.db.lobby) fail('This game has already started.');
     if (user.nationId && this.nation(user.nationId)?.status === 'active') fail('You already lead a nation.');
     const nation = this.createNation(a, user.id, false);
     user.nationId = nation.id;
@@ -353,12 +375,13 @@ export class Game {
     if (this.w.nations.some((n) => n.status === 'active' && n.name.toLowerCase() === name.toLowerCase())) fail('A nation with that name already exists.');
     const spot = this.map.regions[Number(a.region)];
     if (!spot || !spot.holding || this.w.owner[spot.id] !== 0) fail('That starting spot is no longer free.');
-    const group = this.startGroup(spot.id);
+    let group = this.startGroup(spot.id);
+    if (group.length < 3 && this.setup.quick) group = this.startGroup(spot.id, true);
     if (group.length < 3) fail('That starting spot is no longer free.');
     const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : culture.pigment;
     const n: Nation = {
       id: this.w.nextNationId++, name, motto: String(a.motto || '').slice(0, 60), color, flag: sanitizeFlag(a.flag, color), culture: culture.id,
-      capital: group[0], owner, bot, foundedDay: this.w.day, status: 'active', protectedUntil: this.w.day + PROTECTION_DAYS, home: group,
+      capital: group[0], owner, bot, foundedDay: this.w.day, status: 'active', protectedUntil: this.w.day + (this.setup.quick ? 0 : PROTECTION_DAYS), home: group,
     };
     this.w.nations.push(n);
     this.w.units = this.w.units.filter((u) => !group.includes(u.region));
@@ -371,6 +394,45 @@ export class Game {
     this.db.standing[n.id] = { retreats: {}, builds: [] };
     this.post('world', 0, `${n.name} is founded in ${spot.name}.`);
     return n;
+  }
+
+  // ---------------- quick game lobby ----------------
+  startGame(t: Caller) {
+    const u = this.requireUser(t);
+    if (!this.db.lobby) fail('This game has already started.');
+    if (this.db.users[0].id !== u.id) fail('Only the host can start the game.');
+    const missing = this.setup.quick!.players - this.playerNations().length;
+    if (missing > 0) fail(`Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'} to choose a nation.`);
+    // someone who deleted their account in the lobby left their nation to the computer: free it
+    for (const n of this.w.nations.filter((x) => x.bot)) this.withdraw(n);
+    // computer nations take what is left once everyone has picked a start
+    const { bots, size, seed } = this.setup;
+    if (bots !== 'none') this.seedBots(botCount(bots, size), seed);
+    delete this.db.lobby;
+    this.played();
+    this.w.nextTickAt = nextTick(this.db.settings, this.deps.now());
+    this.post('world', 0, `The game begins. Each turn lasts ${duration(this.setup.quick!.minutes)}, or less when everyone seals.`);
+    this.deps.save();
+    return { ok: true };
+  }
+  leaveLobby(t: Caller) {
+    const u = this.requireUser(t);
+    if (!this.db.lobby) fail('This game has already started.');
+    if (this.db.users[0].id === u.id) fail('You are the host. Delete the game to close it.');
+    const n = u.nationId ? this.nation(u.nationId) : undefined;
+    if (n) this.withdraw(n);
+    this.db.users = this.db.users.filter((x) => x !== u);
+    this.deps.save();
+    return { ok: true };
+  }
+  /** Takes a nation off the board before the game starts and frees its cities. */
+  private withdraw(n: Nation) {
+    const land = this.w.owner.flatMap((o, i) => (o === n.id && this.map.regions[i].holding ? [i] : []));
+    this.releaseNation(n);
+    for (const region of land) if (!this.w.units.some((u) => u.region === region)) this.w.units.push({ region, nation: 0, type: 'legion' });
+    this.w.nations = this.w.nations.filter((x) => x !== n);
+    delete this.db.standing[n.id];
+    this.post('world', 0, `${n.name} withdraws before the game begins.`);
   }
 
   // ---------------- orders ----------------
@@ -401,7 +463,7 @@ export class Game {
       !checkOrder(ctx, n.id, r.order)).map(r => r.order);
   }
   setOrders(t: Caller, a: { orders: Order[]; day?: number }) {
-    if (a.day !== undefined && a.day !== this.w.day) fail("The day has changed. Review your new orders.");
+    if (a.day !== undefined && a.day !== this.w.day) fail(`The ${turnWord(this.setup).toLowerCase()} has changed. Review your new orders.`);
     const n = this.requireNation(t);
     const ctx = this.ctx();
     const clean: Order[] = [];
@@ -415,17 +477,19 @@ export class Game {
       else { clean.push(o); seen.add(o.unit); }
     }
     this.db.orders[n.id] = clean;
+    this.played();
     this.deps.save();
     return { orders: clean, errors };
   }
   setReady(t: Caller, a: { ready: boolean; orders?: Order[]; day?: number }) {
     const n = this.requireNation(t);
-    if (a.day !== undefined && a.day !== this.w.day) fail("The day has changed. Review your new orders.");
+    if (a.day !== undefined && a.day !== this.w.day) fail(`The ${turnWord(this.setup).toLowerCase()} has changed. Review your new orders.`);
     if (a.ready && a.orders) {
       const { errors } = this.setOrders(t, { orders: a.orders });
       if (errors.length) fail(errors[0].error);
     }
     this.db.ready[n.id] = !!a.ready;
+    this.played();
     if (this.db.ready[n.id] && this.allSealed()) {
       const day = this.w.day;
       this.tick();
@@ -488,6 +552,7 @@ export class Game {
   tick(): DayReport {
     const w = this.w, map = this.map, day = w.day;
     if (w.outcome) fail('This world has finished.');
+    if (this.db.lobby) fail('The game has not started yet.');
     const previous = [...w.owner];
     const playing = w.nations.filter(n => n.status === 'active');
     for (const n of playing) {
@@ -645,7 +710,7 @@ export class Game {
     }
     if (battles.length) lines.push(`${battles.length} ${battles.length === 1 ? 'army was' : 'armies were'} driven from the field; ${retreatOut.filter((r) => r.to === null && r.unit.nation > 0).length} did not survive the retreat.`);
     if (bounces) lines.push(`${bounces} ${bounces === 1 ? 'attack' : 'attacks'} broke against equal force.`);
-    if (muster) lines.push(`Muster Day: ${built.length} new units raised, ${disbanded.length} disbanded.`);
+    if (muster) lines.push(`${this.setup.quick ? 'Muster' : 'Muster Day'}: ${built.length} new units raised, ${disbanded.length} disbanded.`);
     if (!lines.length) lines.push('A quiet day. The borders hold.');
 
     const holdings: Record<number, number> = {};
@@ -655,7 +720,7 @@ export class Game {
       if (to !== previous[region]) changes.push({ region, from: previous[region], to });
     });
     lines.unshift(...announcements);
-    w.outcome = finish(this.setup, day, map.regions.filter(r => r.holding).length, holdings, w.nations, this.db.coalitions);
+    w.outcome = finish(this.setup, day, map.regions.filter(r => r.holding).length, holdings, w.nations, this.db.coalitions, this.db.lastPlayed);
     if (w.outcome) lines.unshift(w.outcome.headline);
     const report: DayReport = {
       changes,
@@ -673,11 +738,12 @@ export class Game {
     if (this.db.reports.length > 120) this.db.reports.splice(0, this.db.reports.length - 120);
     w.day = day + 1;
     this.db.orders = {}; this.db.ready = {};
-    w.nextTickAt = w.outcome ? Number.MAX_SAFE_INTEGER : nextTick(this.db.settings, this.deps.now() + 1000);
-    this.post('world', 0, `Day ${day} resolved. ${lines[0]}`);
+    w.nextTickAt = w.outcome ? Number.MAX_SAFE_INTEGER : nextTick(this.db.settings, this.deps.now() + (this.db.settings.rolling ? 0 : 1000));
+    this.post('world', 0, `${turnWord(this.setup)} ${day} resolved. ${lines[0]}`);
     this.deps.save();
     return report;
   }
+  private played() { if (this.setup.quick) this.db.lastPlayed = this.w.day; }
   private releaseNation(n: Nation) {
     const w = this.w;
     w.units = w.units.filter((u) => u.nation !== n.id);
@@ -884,7 +950,7 @@ export class Game {
   adminOverview(t: Caller) {
     this.requireAdmin(t);
     return {
-      day: this.w.day, nextTickAt: this.w.nextTickAt, muster: this.isMusterDay(), daysToMuster: (MUSTER_EVERY - (this.w.day % MUSTER_EVERY)) % MUSTER_EVERY,
+      day: this.w.day, nextTickAt: this.w.nextTickAt, muster: this.isMusterDay(), daysToMuster: this.daysToMuster(),
       settings: { ...this.db.settings },
       players: this.db.users.map((u) => ({ id: u.id, username: u.username, isAdmin: u.isAdmin, nationId: u.nationId, nation: u.nationId ? this.nation(u.nationId)?.name ?? null : null })),
       nations: this.w.nations.filter((n) => n.status === 'active').map((n) => ({ id: n.id, name: n.name, bot: n.bot, protectedUntil: n.protectedUntil })),
@@ -902,7 +968,7 @@ export class Game {
   adminToMuster(t: Caller, a: { resolve?: boolean }) {
     this.requireAdmin(t);
     let resolved = 0;
-    while (!this.w.outcome && !this.isMusterDay() && resolved < MUSTER_EVERY) { this.tick(); resolved++; }
+    while (!this.w.outcome && !this.isMusterDay() && resolved < this.musterEvery) { this.tick(); resolved++; }
     if (a.resolve && !this.w.outcome) { this.tick(); resolved++; }
     return { day: this.w.day, resolved };
   }
@@ -1039,7 +1105,8 @@ export class Game {
   adminKick(t: Caller, a: { user: string; rename?: boolean }) {
     const u = this.target(t, a.user);
     const n = u.nationId ? this.nation(u.nationId) : undefined;
-    if (n && n.owner === u.id) {
+    if (n && this.db.lobby) this.withdraw(n);
+    else if (n && n.owner === u.id) {
       handOver(this.db, n);
       n.formerOwner = u.id;
       if (a.rename) {
@@ -1087,7 +1154,7 @@ export class Game {
     const r = mulberry32(seed);
     for (let i = 0; i < count; i++) {
       const culture = CULTURES[i % CULTURES.length];
-      const spots = this.startSpots(undefined, { culture: culture.id }).filter((s) => !s.frontier);
+      const spots = this.startSpots(undefined, { culture: culture.id }).filter((s) => this.setup.quick || !s.frontier);
       if (!spots.length) continue;
       const spot = pick(r, spots);
       const used = new Set(this.w.nations.map((n) => n.name));
@@ -1099,7 +1166,7 @@ export class Game {
   }
 
   // RPC whitelist
-  static readonly methods = ['setPin', 'relocate', 'signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'setFlag', 'myState', 'setOrders', 'setReady', 'setStanding',
+  static readonly methods = ['setPin', 'relocate', 'signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'startGame', 'leaveLobby', 'setFlag', 'myState', 'setOrders', 'setReady', 'setStanding',
     'resolveNow', 'setTickSchedule', 'channels', 'messages', 'send', 'createCoalition', 'inviteToCoalition', 'joinCoalition', 'leaveCoalition', 'myInvites', ...SAFETY_METHODS,
     'adminOverview', 'adminAdvance', 'adminToMuster', 'adminSetOpenTick', 'adminSetAutoResolve', 'adminSetProtection', 'adminPlaceUnit', 'adminRemoveUnit', 'adminSetOwner', 'adminSetAdmin'] as const;
   async call(method: string, token: Caller, args: any): Promise<any> {
@@ -1119,15 +1186,14 @@ export class Game {
         if (rooms.filter(r => r.db.users[0]?.id === user.id).length >= 10) fail('You already host ten worlds.');
         const setup = normalizeSetup(args?.setup);
         const map = mapFor(setup, this.map);
-        const db = newDb(map, this.deps.now(), setup.pace === 'twice' ? { tickEveryMinutes: 720 } : setup.pace === 'manual' ? { manual: true } : {});
+        const db = newDb(map, this.deps.now(), setup.quick ? { tickEveryMinutes: setup.quick.minutes, rolling: true } : setup.pace === 'twice' ? { tickEveryMinutes: 720 } : setup.pace === 'manual' ? { manual: true } : {});
         db.worldName = name;
         db.setup = setup;
         db.mapSeed = map.seed;
-        db.users.push(member(true));
-        if (setup.bots !== 'none') {
-          const size = SIZES[setup.size].bots;
-          new Game(db, map, this.deps).seedBots(setup.bots === 'few' ? Math.max(2, Math.round(size / 4)) : size, setup.seed);
-        }
+        // the host of a quick game plays it, so they get no admin tools
+        db.users.push(member(!setup.quick));
+        if (setup.quick) { db.lobby = true; db.world.nextTickAt = Number.MAX_SAFE_INTEGER; }
+        else if (setup.bots !== 'none') new Game(db, map, this.deps).seedBots(botCount(setup.bots, setup.size), setup.seed);
         const id = this.deps.token();
         rooms.push({ id, name, invite: this.deps.token(), db });
         this.deps.save();
@@ -1137,6 +1203,9 @@ export class Game {
         const room = rooms.find(r => r.invite === args?.invite) ?? fail('Invalid invitation code.');
         if (room.db.banned?.[user.id]) fail('An admin removed you from this world.');
         if (!room.db.users.some(u => u.id === user.id)) {
+          const { quick, size } = setupOf(room.db);
+          if (quick && !room.db.lobby) fail('This game has already started.');
+          if (quick && room.db.users.length >= QUICK_SEATS[size as QuickSize]) fail('This game is full.');
           room.db.users.push(member(false));
           this.deps.save();
         }
@@ -1153,7 +1222,8 @@ export class Game {
       }
       return rooms.flatMap(r => {
         const u = r.db.users.find(u => u.id === user.id);
-        return u ? [{ id: r.id, name: r.name, host: r.db.users[0].id === user.id, invite: u.isAdmin ? r.invite : undefined,
+        return u ? [{ id: r.id, name: r.name, host: r.db.users[0].id === user.id, waiting: !!r.db.lobby,
+          invite: setupOf(r.db).quick ? (r.db.lobby && r.db.users[0].id === user.id ? r.invite : undefined) : u.isAdmin ? r.invite : undefined,
           outcome: r.db.world.outcome, day: r.db.world.outcome?.day ?? r.db.world.day, members: r.db.users.length, setup: setupOf(r.db) }] : [];
       });
     }
@@ -1171,11 +1241,18 @@ export class Game {
     this.maybeTick();
     const caller = this.userBy(token);
     if (caller && !this.root && this.db.banned?.[caller.id] && !['me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'myState', 'logout', 'login', 'signup'].includes(method)) fail(SUSPENDED);
+    if (this.db.lobby && !LOBBY_METHODS.includes(method)) fail('The game has not started yet.');
     if (this.w.outcome && ![...SAFETY_METHODS as readonly string[], 'me','world','nationPage','reports','chronicle','myState','channels','messages','send','myInvites','adminOverview','logout','login','signup'].includes(method)) fail('This world has finished.');
     return await (this as any)[method](token, args ?? {});
   }
 }
 
+/** What works while a quick game waits for players. */
+const LOBBY_METHODS: readonly string[] = [...SAFETY_METHODS, 'me', 'world', 'nationPage', 'chronicle', 'reports', 'startSpots', 'found', 'startGame', 'leaveLobby', 'setFlag', 'myState', 'channels', 'messages', 'send', 'myInvites'];
+function botCount(bots: WorldSetup['bots'], size: WorldSetup['size']) {
+  const n = SIZES[size].bots;
+  return bots === 'few' ? Math.max(2, Math.round(n / 4)) : n;
+}
 function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function listNames(a: string[]) { return a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`; }
 function normalizeOrder(o: any): Order | null {

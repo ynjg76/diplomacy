@@ -10,7 +10,7 @@ import { useApp } from '../state.tsx';
 import { rasterFor } from '../api.ts';
 
 const TIER_LABEL: Record<Tier, string> = { basic: 'All levels', standard: 'Standard and Advanced', advanced: 'Advanced' };
-const newSeed = () => 1 + Math.floor(Math.random() * 999999);
+export const newSeed = () => 1 + Math.floor(Math.random() * 999999);
 
 /** The weapons and rule changes of one era. */
 export function EraBriefing({ era: id, complexity }: { era: string; complexity?: Complexity }) {
@@ -74,7 +74,7 @@ export function paint(canvas: HTMLCanvasElement, map: GameMap, raster: Uint16Arr
   }
 }
 
-function MapPreview({ setup }: { setup: WorldSetup }) {
+export function MapPreview({ setup }: { setup: WorldSetup }) {
   const { api } = useApp();
   const ref = useRef<HTMLCanvasElement>(null);
   const [stats, setStats] = useState<string>('');
@@ -107,7 +107,7 @@ function MapPreview({ setup }: { setup: WorldSetup }) {
   );
 }
 
-function Choice<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: [T, string, string?][]; onChange: (v: T) => void }) {
+export function Choice<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: [T, string, string?][]; onChange: (v: T) => void }) {
   return (
     <div className="choices" role="radiogroup" aria-label={name}>
       {options.map(([v, label, note]) => (

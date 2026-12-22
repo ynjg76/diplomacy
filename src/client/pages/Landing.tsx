@@ -8,6 +8,7 @@ import { GlobeHost } from '../components/GlobeHost';
 import { Flag } from '../components/Art';
 import { Training } from '../components/Lessons';
 import { setupOf } from '../../shared/setup';
+import { turnWord } from '../../shared/quick';
 import type { GlobeView } from '../globe/GlobeView';
 import { DayCycle, EraShowcase, WorldBuilder } from '../components/Showcase';
 
@@ -67,10 +68,11 @@ export function Landing() {
         <p>Make deals with rival nations and send secret orders. When the day ends, every army moves at once.</p>
         <a ref={play} className="btn primary big launchPlay" href={destination}>{action}</a>
         <div className="launchLinks">
+          {!api.demo && <a href="#/quick">Start a quick game</a>}
           {!api.demo && <a href="#/worlds">Create or join a world</a>}
           <button onClick={()=>document.querySelector('.training')?.scrollIntoView({behavior:reducedMotion()?'instant':'smooth'})}>Learn the orders</button>
         </div>
-        <p className="turnLine">{world?.name ?? 'Terra'} is on day {world?.outcome?.day ?? world?.day ?? '…'}. {world && (world.outcome ? 'The game has finished.' : world.settings.manual ? 'The host ends each turn.' : <>The next turn lands in <time>{fmtCountdown(world.nextTickAt-now)}</time>.</>)}</p>
+        <p className="turnLine">{world?.name ?? 'Terra'} is {world?.lobby ? 'waiting for players' : <>on {turnWord(world?.setup).toLowerCase()} {world?.outcome?.day ?? world?.day ?? '…'}</>}. {world && !world.lobby && (world.outcome ? 'The game has finished.' : world.settings.manual ? 'The host ends each turn.' : <>The next turn lands in <time>{fmtCountdown(world.nextTickAt-now)}</time>.</>)}</p>
       </section>
     </div>
     <section className="dispatches" aria-labelledby="leaders-title">
@@ -97,7 +99,7 @@ export function Landing() {
         play.current?.focus({preventScroll:true});
         window.scrollTo({top:0,behavior:reducedMotion()?'instant':'smooth'});
       }}><ArrowUp size={19}/></button>
-      {world && <span>{world.outcome ? 'Game finished' : world.settings.manual ? 'Host-run turns' : <>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</span>}
+      {world && <span>{world.outcome ? 'Game finished' : world.lobby ? 'Waiting for players' : world.settings.manual ? 'Host-run turns' : <>Next turn <time>{fmtCountdown(world.nextTickAt-now)}</time></>}</span>}
       <a tabIndex={docked ? 0 : -1} href={destination}>{action}</a>
     </div>
   </main></>;
