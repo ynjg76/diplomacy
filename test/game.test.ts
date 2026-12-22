@@ -92,7 +92,7 @@ describe('game service', () => {
     expect(db.world.units.some((u) => u.region === city.id && u.nation === 0)).toBe(false);
   });
 
-  it('musters new units every 7th day and makes silent players dormant', async () => {
+  it('musters new units every 7th day', async () => {
     const { g, db } = makeGame();
     db.settings.autoResolve = false; // this test drives the ticks itself
     const { token } = await g.signup(undefined, { username: 'Ada', email: 'ada@x.io', password: 'password1' });
@@ -107,9 +107,17 @@ describe('game service', () => {
     expect(rep.muster).toBe(true);
     expect(db.world.units.filter((u) => u.nation === n.id).length).toBe(Math.min(3, g.holdingsOf(n.id)));
     expect(before).toBeLessThanOrEqual(3);
-    for (let i = 0; i < 8; i++) g.tick();
-    expect(g.nation(n.id)!.status).toBe('dormant');
-    expect(db.world.units.some((u) => u.nation === n.id)).toBe(false);
+  });
+
+  it('keeps an absent player\'s nation, cities and units however long they are away', async () => {
+    const { g, db } = makeGame();
+    const { token } = await g.signup(undefined, { username: 'Ada', email: 'ada@x.io', password: 'password1' });
+    const n = g.found(token, { culture: 'keshi', region: g.startSpots(token, { culture: 'keshi' })[0].region, name: 'Aland', color: '#aa3333', flag }).nation;
+    for (let i = 0; i < 60; i++) g.tick();
+    expect(g.nation(n.id)!.status).toBe('active');
+    expect(g.holdingsOf(n.id)).toBe(3);
+    expect(db.world.units.filter((u) => u.nation === n.id).length).toBe(3);
+    expect(g.myState(token)?.nation?.name).toBe('Aland');
   });
 
   it('runs a month of bot play without errors', () => {

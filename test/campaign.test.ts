@@ -78,7 +78,6 @@ it('stops on the timed deadline, shares ties and locks further play', async () =
   const {game,db,a,b} = match();
   db.setup = normalizeSetup({victory:'timed',duration:30,hazards:'off'});
   db.world.day = 29;
-  a.lastOrdersDay = b.lastOrdersDay = 29;
   expect(game.adminAdvance(player,{days:10}).resolved).toBe(2);
   expect(db.world.outcome).toMatchObject({day:30,winners:[1,2]});
   expect(game.maybeTick()).toBe(false);
