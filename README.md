@@ -40,6 +40,25 @@ Each account can host up to ten private games. The host starts as admin. Hosts c
 
 The original database is the account directory and public game. Private game snapshots including messages and reports live in its optional `rooms` array. This preserves existing saves and requires no SQL change. All games share the root write lock on Edge, so monitor snapshot size and contention before scaling. Deploy the client and Edge Function together.
 
+### Player safety
+
+- **Mute**: hides everything a player writes, in every world. **Report**: sends a message, or a nation's name, motto or flag, to that world's admins. Reports about a private world's own admin go to the public world's admins. Both open from a chat message, the Nations tab or a nation page.
+- **Admin tools** list reports and let admins remove a message, block a player from chat, or remove a player. In a private world a removed player can't use the invitation code again. On the public world, where accounts live, removing suspends the whole account. The computer takes over the nation, so the map doesn't change. An admin can undo a removal, but the nation isn't given back.
+- **Deleting an account** (`#/account`) erases the login, profile, messages and reports in one transaction. Hosted worlds pass to another member. With Supabase logins this needs Postgres storage; the file store can't delete the login itself.
+- **Privacy page**: `#/privacy`. Update it when you change what is stored, how long, or which companies are involved.
+- The code is in `src/shared/safety.ts` and the safety and admin sections of `game.ts`.
+
+### Backups
+
+`oathbound.take_backup()` copies every world daily at 08:15 UTC into `oathbound.backups` and keeps 14 days. To go back:
+
+```sql
+select id, world_id, taken_at, reason from oathbound.backups order by taken_at desc;
+select oathbound.restore_backup(<id>);  -- saves the current state first
+```
+
+Accounts deleted since the backup stay deleted. These copies share the project with the game, so they don't survive losing it. `.github/workflows/backup.yml` keeps an encrypted copy on GitHub for 14 days once the repository secret `BACKUP_PASSPHRASE` is set; the file says how to open one. Logins (Supabase Auth) aren't in either copy.
+
 Hazards can be off, rare, normal or frequent. At normal frequency, events are 5–14 game days apart. The orders panel shows a two-day warning. A meteor, tornado, hurricane, blizzard or tsunami forces units in 1–3 regions to hold for one resolution. Combat and captures still proceed normally.
 
 ### Testing the daily tick
@@ -144,14 +163,13 @@ To start the world over, stop the server and delete `data/world.json`.
 - Daily-results and reminder emails. Google / Discord sign-in need OAuth apps (see setup above).
 - Rankings, pacts, the tutorial world, sound, browser notifications.
 - Levels of detail / tiled map for 5,000+ regions, staged opening of new coasts.
-- Moderation tools (report, mute).
 - Phone layout works but is basic.
 
 ## Code map
 
 ```
 src/shared/   mapgen.ts (planet), names.ts (cultures, names, lore), engine.ts (adjudicator),
-              eras.ts (units), setup.ts (world settings and abilities), rules.ts (legal orders), game.ts (accounts, world, tick, chat), bots.ts
+              eras.ts (units), setup.ts (world settings and abilities), rules.ts (legal orders), safety.ts (reports, mutes, deletion), game.ts (accounts, world, tick, chat), bots.ts
 src/server/   index.ts (Express API, scheduler), store.ts / pgstore.ts (file or Postgres),
               auth.ts (Supabase token check), rpc.ts (shared by server and Edge Function)
 src/edge/     game.ts (Supabase Edge Function)

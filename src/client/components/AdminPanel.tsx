@@ -3,11 +3,13 @@ import { basicUnit, eraById } from '../../shared/eras.ts';
 import { useEffect, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { Icon } from './Art.tsx';
+import { AdminPlayers, type Player } from './AdminPlayers.tsx';
 
 type Overview = {
   day: number; muster: boolean; daysToMuster: number;
   settings: { openTick: boolean; autoResolve?: boolean; tickHourUtc: number; tickEveryMinutes: number };
-  players: { id: string; username: string; isAdmin: boolean; nation: string | null }[];
+  players: Player[];
+  removed: { id: string; username: string }[];
   nations: { id: number; name: string; bot: boolean; protectedUntil: number }[];
 };
 
@@ -41,6 +43,7 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
       </div>
       {!ov ? <p className="muted">Loading…</p> : (
         <>
+          <AdminPlayers players={ov.players} removed={ov.removed ?? []} busy={busy} run={run} />
           <section>
             <h4>Time</h4>
             <p className="muted">Day {ov.day}. {ov.muster ? 'Today is Muster Day.' : `Muster in ${ov.daysToMuster} day${ov.daysToMuster === 1 ? '' : 's'}.`} Every skipped day runs the full daily tick: computer nations move, battles resolve, the chronicle is written.</p>
@@ -105,19 +108,6 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
             </div>
           </section>
 
-          <section>
-            <h4>Players</h4>
-            <ul className="admin-players">
-              {ov.players.map((p) => (
-                <li key={p.id}>
-                  <span><b>{p.username}</b>{p.nation ? ` · ${p.nation}` : ''}{p.isAdmin ? ' · admin' : ''}</span>
-                  {p.id !== me?.id && (
-                    <button className="btn small ghost" disabled={busy} onClick={() => run('adminSetAdmin', { user: p.id, admin: !p.isAdmin }, () => (p.isAdmin ? `${p.username} is no longer an admin.` : `${p.username} is now an admin.`))}>{p.isAdmin ? 'Remove admin' : 'Make admin'}</button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
         </>
       )}
     </div>

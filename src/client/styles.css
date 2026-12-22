@@ -271,7 +271,7 @@ label { display: block; font-size: 0.86rem; font-weight: 600; color: var(--ink-2
 .channels button { border: 1px solid var(--rule); background: var(--paper); font: 600 0.8rem var(--sans); color: var(--ink-2); padding: 0.32rem 0.65rem; cursor: pointer; border-radius: 999px; display: inline-flex; align-items: center; transition: border-color 0.15s, background 0.15s; }
 .channels button:hover { border-color: var(--ink-3); }
 .channels button.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-.channels .badge { background: var(--oxblood); color: var(--paper); border-radius: 8px; padding: 0 0.35rem; margin-left: 0.35rem; font-size: 0.7rem; }
+:is(.channels,.settings) .badge { background: var(--oxblood); color: var(--paper); border-radius: 8px; padding: 0 0.35rem; margin-left: 0.35rem; font-size: 0.7rem; }
 .msgs { flex: 1; overflow: auto; padding: 0.9rem 0; display: flex; flex-direction: column; gap: 0.75rem; min-height: 120px; }
 .msg { font-size: 0.92rem; line-height: 1.45; }
 .msg .who { font: 700 0.84rem var(--sans); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.15rem; }
@@ -435,7 +435,7 @@ h4.op-sub { font-size: 0.86rem; color: var(--ink-2); margin-top: 1rem; }
 .admin-check { display: flex; gap: 0.5rem; align-items: center; font-weight: 500; font-size: 0.85rem; margin: 0.5rem 0 0; }
 .admin-check input { width: auto; }
 .admin-players { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
-.admin-players li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+.admin-players li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
 /* ---------- Game Manual (page + in-game drawer) ---------- */
 .manual-head { max-width: 46rem; margin: 1.2rem 0 2.6rem; }
 .manual-head h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); margin-bottom: 0.9rem; }
