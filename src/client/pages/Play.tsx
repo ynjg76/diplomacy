@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
 import { Flag, Icon } from '../components/Art.tsx';
+import { FlagDialog } from '../components/FlagMaker.tsx';
 import { UnitToken } from '../components/Piece.tsx';
 import { Chat } from '../components/Chat.tsx';
 import { AdminPanel } from '../components/AdminPanel.tsx';
@@ -47,6 +48,7 @@ export function Play() {
   const [hover, setHover] = useState<{ r: number; x: number; y: number } | null>(null);
   const hoverR = hover?.r ?? null;
   const [menu, setMenu] = useState(false);
+  const [flagOpen, setFlagOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [openDm, setOpenDm] = useState<number | null>(null);
   const [replay, setReplay] = useState<DayReport | null>(null);
@@ -342,6 +344,7 @@ export function Play() {
             <Preferences/>
             <hr className="rule" />
             <a href="#/chronicle">Chronicle</a> · <a href={`#/nation/${n.id}`}>My nation page</a> · <a href="#/rules">Rules</a>
+            {!world.outcome && <div style={{ marginTop: '0.6rem' }}><button className="btn small" onClick={() => { setMenu(false); setFlagOpen(true); }}>Change flag</button></div>}
             <hr className="rule" />
             {(me?.isAdmin || world.settings.openTick) && (
               <>
@@ -357,6 +360,7 @@ export function Play() {
         )}
       </header>
 
+      {flagOpen && <FlagDialog nation={n} onClose={() => setFlagOpen(false)} />}
       {adminOpen && me?.isAdmin && (
         <AdminPanel region={region ?? selected} onClose={() => setAdminOpen(false)} onChanged={async () => { await refreshWorld(); await loadMine(); }} />
       )}

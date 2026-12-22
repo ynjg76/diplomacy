@@ -9,6 +9,7 @@ import { bfs, checkOrder, describeOrder, explainFailure, type Ctx } from './rule
 import { CULTURES, cultureById, channelKeys } from './names.ts';
 import { mulberry32, pick, shuffle } from './rng.ts';
 import { botOrders } from './bots.ts';
+import { sanitizeFlag, suggestFlags, type Flag } from './flags.ts';
 import { eraById, roster, specOf } from './eras.ts';
 import { hazardGap, mapFor, normalizeSetup, rulesFor, setupOf, SIZES, tracksHeld, type WorldSetup } from './setup.ts';
 
@@ -37,7 +38,6 @@ export function forecast(map: GameMap, day: number, random = Math.random, gap: [
   return { kind, center: center.id, regions, day: day + gap[0] + Math.floor(random()*gap[1]) };
 }
 
-export interface Flag { field: string; division: string; second: string; charge: string; chargeColor: string }
 export interface Nation {
   capital?: number | null;
   former?: number[];
@@ -333,6 +333,13 @@ export class Game {
     user.nationId = nation.id;
     this.deps.save();
     return { nation: this.publicNation(nation) };
+  }
+  setFlag(t: Caller, a: { flag: Flag }) {
+    const n = this.requireNation(t);
+    if (!a.flag || typeof a.flag !== 'object') fail('Choose a flag first.');
+    n.flag = sanitizeFlag(a.flag, n.color);
+    this.deps.save();
+    return n.flag;
   }
   createNation(a: { culture: string; region: number; name: string; motto?: string; color: string; flag: Flag }, owner: string | null, bot: boolean): Nation {
     const culture = cultureById(a.culture) ?? fail('Unknown culture.');
@@ -903,13 +910,13 @@ export class Game {
       const used = new Set(this.w.nations.map((n) => n.name));
       const name = culture.nations.find((x) => !used.has(x)) ?? `${culture.name} Republic ${i}`;
       const color = PIGMENTS[i % PIGMENTS.length];
-      this.createNation({ culture: culture.id, region: spot.region, name, motto: '', color, flag: randomFlag(r, color) }, null, true);
+      this.createNation({ culture: culture.id, region: spot.region, name, motto: '', color, flag: suggestFlags(r, culture.id, color, 1)[0] }, null, true);
     }
     this.deps.save();
   }
 
   // RPC whitelist
-  static readonly methods = ['setPin', 'relocate', 'signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'myState', 'setOrders', 'setReady', 'setStanding',
+  static readonly methods = ['setPin', 'relocate', 'signup', 'login', 'logout', 'me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'found', 'setFlag', 'myState', 'setOrders', 'setReady', 'setStanding',
     'resolveNow', 'setTickSchedule', 'channels', 'messages', 'send', 'createCoalition', 'inviteToCoalition', 'joinCoalition', 'leaveCoalition', 'myInvites',
     'adminOverview', 'adminAdvance', 'adminToMuster', 'adminSetOpenTick', 'adminSetAutoResolve', 'adminSetProtection', 'adminPlaceUnit', 'adminRemoveUnit', 'adminSetOwner', 'adminSetAdmin'] as const;
   async call(method: string, token: Caller, args: any): Promise<any> {
@@ -991,20 +998,4 @@ function normalizeOrder(o: any): Order | null {
     case 'convoy': return Number.isInteger(o.target) && Number.isInteger(o.to) ? { kind: 'convoy', unit, target: o.target, to: o.to } : null;
   }
   return null;
-}
-export const FLAG_DIVISIONS = ['plain', 'per-pale', 'per-fess', 'per-bend', 'quarterly', 'chevron', 'cross', 'saltire', 'fess', 'pale'];
-export const FLAG_CHARGES = ['none', 'star', 'tower', 'ship', 'crown', 'sun', 'key', 'wheat', 'moon', 'mountain'];
-export const TINCTURES = ['#efe6d2', '#d9b44a', '#2b2420', '#7a2e2a', '#3e5486', '#3f7a6a', '#b8862f', '#6c5a86', '#a3473a', '#50708a'];
-function sanitizeFlag(f: Flag | undefined, color: string): Flag {
-  const ok = (c: string) => /^#[0-9a-f]{6}$/i.test(c ?? '');
-  return {
-    field: ok(f?.field ?? '') ? f!.field : color,
-    division: FLAG_DIVISIONS.includes(f?.division ?? '') ? f!.division : 'plain',
-    second: ok(f?.second ?? '') ? f!.second : '#efe6d2',
-    charge: FLAG_CHARGES.includes(f?.charge ?? '') ? f!.charge : 'none',
-    chargeColor: ok(f?.chargeColor ?? '') ? f!.chargeColor : '#efe6d2',
-  };
-}
-export function randomFlag(r: () => number, color: string): Flag {
-  return { field: color, division: pick(r, FLAG_DIVISIONS), second: pick(r, TINCTURES), charge: pick(r, FLAG_CHARGES), chargeColor: pick(r, ['#efe6d2', '#d9b44a', '#2b2420']) };
 }
