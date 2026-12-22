@@ -423,3 +423,47 @@ input:focus, select:focus, textarea:focus {border-color:var(--line);box-shadow:0
   .sizeRow {grid-template-columns:142px minmax(0,1fr) 52px}
   .game .commandbar.active .seg button {font-size:.96rem;padding:6px}
 }
+
+/* ---------- flag maker ---------- */
+.flagMaker button {font-family:var(--sans)}
+.flagMaker p {margin:0}
+.flagTop {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(120px,1fr);gap:16px;align-items:center}
+.flagStage svg, .flagIdeas svg, .flagGrid svg {display:block;width:100%;height:auto}
+.flagSide {display:grid;gap:8px;justify-items:stretch}
+.flagSide .btn {display:inline-flex;align-items:center;justify-content:center;gap:7px;font-family:var(--serif)}
+.flagSample {display:flex;align-items:center;gap:8px;font-weight:650;min-width:0}
+.flagSample span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flagTabs {display:flex;margin:16px 0 12px;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.flagTabs [role=tab] {flex:1;min-height:42px;padding:8px 4px;border:0;background:var(--paper);color:var(--ink);font:650 1rem var(--serif);cursor:pointer;transition:background-color .12s}
+.flagTabs [role=tab] + [role=tab] {border-left:1px solid var(--line)}
+.flagTabs [role=tab]:hover {background:var(--paper-2)}
+.flagTabs [role=tab][data-state=active] {background:var(--pick);color:#16202b}
+.flagTabs [role=tab]:focus-visible {outline-offset:-3px}
+.flagIdeas {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.flagGrid {display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+:is(.flagIdeas,.flagGrid) button {padding:5px;min-height:40px;border:1px solid transparent;border-radius:var(--r-sm);background:none;color:var(--ink);cursor:pointer;display:grid;align-items:center;justify-items:center}
+:is(.flagIdeas,.flagGrid) button:hover {background:var(--paper-2);border-color:var(--rule-2)}
+:is(.flagIdeas,.flagGrid,.flagSeg,.flagSlots) button[aria-pressed=true] {background:var(--pick);border-color:var(--line);color:#16202b}
+.flagGrid.emblems button {font-size:.9rem}
+.flagMaker .flagPicked {font:650 1.05rem var(--serif);margin-bottom:6px}
+.flagRow {display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px;margin-top:10px;font-size:.94rem;color:var(--ink-2)}
+.flagSeg, .flagSlots {display:flex;flex-wrap:wrap;gap:4px}
+:is(.flagSeg,.flagSlots) button {min-height:36px;padding:5px 9px;border:1px solid var(--rule-2);border-radius:var(--r-sm);background:var(--paper);color:var(--ink);font-size:.94rem;cursor:pointer}
+:is(.flagSeg,.flagSlots) button:hover {border-color:var(--line)}
+.flagSlots {margin-bottom:12px}
+.flagSlots button {display:flex;align-items:center;gap:7px}
+.flagSlots i {width:18px;height:18px;border:1px solid #16202b;border-radius:3px}
+.flagMaker .flagCustom {width:44px;height:30px;padding:2px;cursor:pointer}
+.flagMaker .flagWarn {margin-top:12px;color:var(--ink-2);font-size:.94rem}
+.flagWarn button {padding:0;border:0;background:none;color:var(--sea);font-size:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.flagDialog {width:min(480px,94vw)}
+.flagDialog {padding-bottom:0}
+.flagActions {position:sticky;bottom:0;z-index:1;display:flex;gap:10px;margin-top:14px;padding:12px 0 16px;background:var(--paper)}
+@media (max-width:420px) {
+  .flagGrid {grid-template-columns:repeat(5,1fr)}
+  .flagRow {grid-template-columns:1fr;gap:4px}
+}
+@media (pointer:coarse) {
+  :is(.flagSeg,.flagSlots) button {min-height:44px}
+  .flagMaker .swatch {width:36px;height:36px}
+}

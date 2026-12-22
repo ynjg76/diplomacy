@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go } from '../state.tsx';
 import { TopNav } from '../components/Nav.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
-import { Flag } from '../components/Art.tsx';
+import { FlagMaker } from '../components/FlagMaker.tsx';
 import { CULTURES } from '../../shared/names.ts';
-import { FLAG_CHARGES, FLAG_DIVISIONS, TINCTURES, type Flag as FlagSpec } from '../../shared/game.ts';
+import { suggestFlags, type Flag as FlagSpec } from '../../shared/flags.ts';
 import type { GlobeView } from '../globe/GlobeView.ts';
 
 const PIGMENTS = ['#b8862f', '#3f7a6a', '#a3473a', '#3e5486', '#7a5a3a', '#c9a03b', '#6c5a86', '#4f7d3f', '#8a3b5c', '#2f6f86', '#9a6a2a', '#5a6f2f'];
@@ -18,8 +18,9 @@ export function Found() {
   const [spot, setSpot] = useState<Spot | null>(null);
   const [name, setName] = useState('');
   const [motto, setMotto] = useState('');
-  const [color, setColor] = useState(PIGMENTS[0]);
-  const [flag, setFlag] = useState<FlagSpec>({ field: PIGMENTS[0], division: 'per-bend', second: '#efe6d2', charge: 'star', chargeColor: '#d9b44a' });
+  const [color, setColor] = useState(CULTURES[0].pigment);
+  const [flag, setFlag] = useState<FlagSpec>(() => suggestFlags(Math.random, CULTURES[0].id, CULTURES[0].pigment, 1)[0]);
+  const flagTouched = useRef(false); // until the player edits the flag, it follows the culture
   const [err, setErr] = useState('');
   const g = useRef<GlobeView | null>(null);
   const c = CULTURES.find((x) => x.id === culture)!;
@@ -45,7 +46,12 @@ export function Found() {
   useEffect(() => {
     if (g.current) g.current.onClick = (r) => { const s = spots.find((x) => x.region === r); if (s) setSpot(s); };
   }, [spots]);
-  const pickColor = (col: string) => { setColor(col); setFlag({ ...flag, field: col }); };
+  // the flag follows the nation's colour until the player gives that part of it another one
+  const pickColor = (col: string) => { setColor(col); setFlag((f) => (f.field === color ? { ...f, field: col } : f)); };
+  const pickCulture = (x: (typeof CULTURES)[number]) => {
+    setCulture(x.id); pickColor(x.pigment);
+    if (!flagTouched.current) setFlag(suggestFlags(Math.random, x.id, x.pigment, 1)[0]);
+  };
   const submit = async () => {
     setErr('');
     try {
@@ -64,7 +70,7 @@ export function Found() {
           <div className="step"><span className="n">1</span><h3>Culture</h3></div>
           <div className="cultures">
             {CULTURES.map((x) => (
-              <button key={x.id} aria-pressed={x.id===culture} className={`culture ${x.id === culture ? 'on' : ''}`} onClick={() => { setCulture(x.id); pickColor(x.pigment); }}>
+              <button key={x.id} aria-pressed={x.id===culture} className={`culture ${x.id === culture ? 'on' : ''}`} onClick={() => pickCulture(x)}>
                 <b>{x.name}</b><small>{x.homeland}. {x.feel}.</small>
               </button>
             ))}
@@ -81,7 +87,7 @@ export function Found() {
             </div>
           )}
           <p className="muted" style={{ fontSize: '0.82rem' }}>You start with three holdings and one basic unit in each. If any are coastal, one unit is a ship. Starts are kept away from other nations.</p>
-          <div className="step"><span className="n">3</span><h3>Name and banner</h3></div>
+          <div className="step"><span className="n">3</span><h3>Name and flag</h3></div>
           <label htmlFor="nn">Nation name</label>
           <input id="nn" value={name} onChange={(e) => setName(e.target.value)} maxLength={32} />
           <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
@@ -89,31 +95,13 @@ export function Found() {
           </div>
           <label htmlFor="mo">Motto (optional)</label>
           <input id="mo" value={motto} onChange={(e) => setMotto(e.target.value)} maxLength={60} placeholder="We hold what we are given" />
-          <label>Colour</label>
+          <label>Colour on the map</label>
           <div className="swatches">
             {PIGMENTS.map((p) => <button key={p} className={`swatch ${p === color ? 'on' : ''}`} style={{ background: p }} onClick={() => pickColor(p)} aria-label={p} />)}
             <input type="color" value={color} onChange={(e) => pickColor(e.target.value)} style={{ width: 34, height: 28, padding: 0 }} aria-label="Custom colour" />
           </div>
           <label>Flag</label>
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            <Flag flag={flag} width={96} />
-            <div style={{ flex: 1 }}>
-              <div className="row2">
-                <select value={flag.division} onChange={(e) => setFlag({ ...flag, division: e.target.value })} aria-label="Division">
-                  {FLAG_DIVISIONS.map((d) => <option key={d} value={d}>{d.replace('-', ' ')}</option>)}
-                </select>
-                <select value={flag.charge} onChange={(e) => setFlag({ ...flag, charge: e.target.value })} aria-label="Charge">
-                  {FLAG_CHARGES.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </div>
-              <div className="swatches" style={{ marginTop: '0.4rem' }}>
-                {TINCTURES.map((t) => <button key={t} className={`swatch ${t === flag.second ? 'on' : ''}`} style={{ background: t, width: 20, height: 20 }} onClick={() => setFlag({ ...flag, second: t })} aria-label={`Second colour ${t}`} />)}
-              </div>
-              <div className="swatches" style={{ marginTop: '0.3rem' }}>
-                {['#efe6d2', '#d9b44a', '#2b2420', '#7a2e2a'].map((t) => <button key={t} className={`swatch ${t === flag.chargeColor ? 'on' : ''}`} style={{ background: t, width: 20, height: 20, borderRadius: 3 }} onClick={() => setFlag({ ...flag, chargeColor: t })} aria-label={`Charge colour ${t}`} />)}
-              </div>
-            </div>
-          </div>
+          <FlagMaker flag={flag} onChange={(f) => { flagTouched.current = true; setFlag(f); }} color={color} culture={culture} name={name} />
           {err && <div className="error" role="alert">{err}</div>}
           <div style={{ marginTop: '1.4rem' }}>
             <button className="btn primary big" disabled={!spot || name.trim().length < 3} onClick={submit}>Found {name || 'your nation'}</button>

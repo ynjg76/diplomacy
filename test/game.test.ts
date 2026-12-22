@@ -52,6 +52,10 @@ describe('game service', () => {
     expect(units.filter((u) => u.type === 'legion').length).toBeGreaterThanOrEqual(2);
     expect(g.isProtected(g.nation(nation.id))).toBe(true);
     expect(() => g.found(token, { culture: 'keshi', region: spot.region, name: 'Again', color: '#aa3333', flag })).toThrow();
+    // the leader can fly another flag later; the colour on the map stays
+    await g.call('setFlag', token, { flag: { ...flag, field: '#2f5fae', division: 'nordic' } });
+    expect(g.world().nations.find((n) => n.name === 'Testland')).toMatchObject({ color: '#aa3333', flag: { field: '#2f5fae', division: 'nordic' } });
+    await expect(g.call('setFlag', undefined, { flag })).rejects.toThrow();
   });
 
   it('protection blocks attacks between players but not on free cities', async () => {

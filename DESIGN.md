@@ -25,6 +25,8 @@ The globe carries the colour. The interface around it stays quiet: white paper, 
 
 **Units.** Every unit of every era has its own drawing in `src/client/unitart.ts`, shared by the globe, the order list, the lobby and the manual. The outline says where a unit moves: square on land, circle at sea, hexagon in the air. The field is the nation's colour, and a gold rim marks your own. A test fails if a unit has no drawing or shares one.
 
+**Flags.** Patterns and emblems are flat shapes in `src/client/flagart.tsx`; their names and the colour rules are in `src/shared/flags.ts`. Emblems are solid so they still read at 18px in chat, and get an ink outline only when they are close in colour to what is behind them. In the maker, show choices as pictures, never as words in a dropdown. A test fails if a pattern or emblem has no drawing.
+
 **Motion.** A press goes down in 35 ms and returns in 160 ms without bouncing. A click on the map opens one thin ring. Pages appear at once, panels fade in under 250 ms, and the lessons and replays move units because that is what they explain. Nothing else moves by itself except the slowly turning lobby globe, which can be paused. Don't add bounces, hops, stamps or hover lifts. Respect reduced motion.
 
 **Lessons.** The four orders on the landing page play on a real corner of Terra (`src/client/lessonmap.json`, cut from the map by `scripts/build-lesson-map.ts`) with the game's own tokens and arrows. Each frame in `Lessons.tsx` is drawn from one clock, and the written steps follow it. Units travel along their arrows; they don't tilt, wobble or bounce.

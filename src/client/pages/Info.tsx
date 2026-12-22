@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { TopNav } from '../components/Nav.tsx';
 import { Flag, Icon } from '../components/Art.tsx';
+import { FlagDialog } from '../components/FlagMaker.tsx';
 import { cultureById, CULTURES } from '../../shared/names.ts';
 
 export function Chronicle() {
@@ -45,7 +46,8 @@ export function Chronicle() {
 }
 
 export function NationPage({ id }: { id: number }) {
-  const { api, map, world } = useApp();
+  const { api, map, world, me } = useApp();
+  const [editing, setEditing] = useState(false);
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState('');
   useEffect(() => { api.call('nationPage', { id }).then(setD).catch((e) => setErr(e.message)); }, [id, world?.day]);
@@ -62,7 +64,11 @@ export function NationPage({ id }: { id: number }) {
       <TopNav />
       <div className="page">
         <div style={{ display: 'flex', gap: '1.6rem', alignItems: 'center', marginTop: '1rem' }}>
-          <Flag flag={n.flag} width={150} />
+          <div>
+            <Flag flag={n.flag} width={150} />
+            {me?.nationId === n.id && n.status === 'active' && !world?.outcome && <button className="btn small" style={{ marginTop: 10 }} onClick={() => setEditing(true)}>Change flag</button>}
+          </div>
+          {editing && <FlagDialog nation={n} onClose={() => setEditing(false)} onSaved={(flag) => setD({ ...d, nation: { ...n, flag } })} />}
           <div>
             <h1 style={{ fontSize: '3rem', margin: '0 0 0.3rem' }}>{n.name}</h1>
             <p className="muted" style={{ margin: '0 0 0.4rem' }}>{c?.name} nation, founded day {n.foundedDay}{n.bot ? ', computer-run' : n.ownerName ? `, led by ${n.ownerName}` : ''}</p>
