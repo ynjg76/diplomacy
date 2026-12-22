@@ -76,7 +76,7 @@ export function NationPage({ id }: { id: number }) {
             <h1 style={{ fontSize: '3rem', margin: '0 0 0.3rem' }}>{n.name}</h1>
             <p className="muted" style={{ margin: '0 0 0.4rem' }}>{c?.name} nation, founded day {n.foundedDay}{n.bot ? ', computer-run' : n.ownerName ? `, led by ${n.ownerName}` : ''}</p>
             {n.motto && <p style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontSize: '1.2rem', margin: 0 }}>“{n.motto}”</p>}
-            <p className="muted" style={{ margin: '0.4rem 0 0' }}>{n.status !== 'active' ? `This nation is ${n.status}.` : `${n.holdings} holdings · ${n.units} units${co ? ` · member of ${co.name}` : ''}`}</p>
+            <p className="muted" style={{ margin: '0.4rem 0 0' }}>{n.status !== 'active' ? 'This nation has fallen.' : `${n.holdings} holdings · ${n.units} units${co ? ` · member of ${co.name}` : ''}`}</p>
             {me && n.ownerName && !n.bot && n.ownerName !== me.username && <button className="btn small" style={{ marginTop: 10 }} onClick={() => setReporting(true)}>Mute or report</button>}
           </div>
         </div>

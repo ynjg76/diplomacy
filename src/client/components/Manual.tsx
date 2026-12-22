@@ -261,12 +261,12 @@ export const CHAPTERS: Chapter[] = [
     </>),
   },
   {
-    id: 'safety', title: 'Protection and endings', summary: 'New players, falling and going quiet.',
+    id: 'safety', title: 'Protection and endings', summary: 'New players, falling and time away.',
     body: () => (<>
       <dl className="ctl">
         <dt>Protection</dt><dd>For the first 3 days, other players cannot attack you and you cannot attack them. You can attack free cities. Protection also blocks direct attacks between you and computer nations.</dd>
         <dt>Falling</dt><dd>Lose your last holding and your nation falls. You can found a new one the next day.</dd>
-        <dt>Going quiet</dt><dd>Seven days without orders and your nation goes dormant: its units vanish and its cities become free again.</dd>
+        <dt>Time away</dt><dd>Your nation stays yours however long you are away. Units without orders hold, so rivals can still attack and take your cities.</dd>
         <dt>Joining</dt><dd>Choose a culture with a free starting spot. The seven cultures are {CULTURES.map((c) => c.name).join(', ')}.</dd>
       </dl>
     </>),
