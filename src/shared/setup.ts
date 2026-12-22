@@ -6,6 +6,7 @@ import { adjacentFor, generateMap, LAND_SHAPES, SEA_LEVELS, type GameMap, type L
 import type { Unit, UnitRules } from './engine.ts';
 import { activeRules, eraById, ERAS, specOf, type Complexity, type EraId } from './eras.ts';
 import { bfs } from './rules.ts';
+import { normalizeQuick, type QuickRules } from './quick.ts';
 
 export type WorldSize = 'skirmish' | 'regional' | 'continental' | 'world';
 export type Hazards = 'off' | 'rare' | 'normal' | 'frequent';
@@ -13,6 +14,8 @@ export type Pace = 'daily' | 'twice' | 'manual';
 export type ComputerNations = 'none' | 'few' | 'fill';
 
 export interface WorldSetup {
+  /** Present only in quick games: a chosen turn length, a lobby and an end condition (quick.ts). */
+  quick?: QuickRules;
   victory?: keyof typeof goals;
   duration?: number;
   era: EraId; complexity: Complexity;
@@ -50,6 +53,13 @@ export function normalizeSetup(raw: any, randomSeed = () => Math.floor(Math.rand
   const r = raw && typeof raw === 'object' ? raw : {};
   const map = r.map === 'terra' ? 'terra' : 'random';
   const seed = Number.isInteger(r.seed) && r.seed > 0 && r.seed < 2 ** 31 ? r.seed : randomSeed();
+  if (r.quick) {
+    const size = r.size === 'regional' ? 'regional' : 'skirmish';
+    return {
+      ...normalizeSetup({ era: r.era, complexity: r.complexity, bots: r.bots, seed, size, hazards: 'off' }),
+      quick: normalizeQuick(r.quick, size),
+    };
+  }
   return {
     victory: oneOf(r.victory, Object.keys(goals) as (keyof typeof goals)[], 'sandbox'),
     duration: oneOf(r.duration, [30, 60, 100], 60),

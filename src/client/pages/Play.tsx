@@ -2,7 +2,7 @@ import { Check, ChevronDown, Globe2, Layers, LockKeyhole, Tags, Undo2 } from 'lu
 import { Briefing, MapNotes, Preferences, sound } from '../components/Campaign';
 import type { Overlay } from '../globe/GlobeView';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, useNow, fmtCountdown, go, prefs, type MyState } from '../state.tsx';
+import { useApp, useNow, fmtTurnClock, go, prefs, type MyState } from '../state.tsx';
 import { GlobeHost } from '../components/GlobeHost.tsx';
 import { Flag, Icon } from '../components/Art.tsx';
 import { FlagDialog } from '../components/FlagMaker.tsx';
@@ -16,6 +16,8 @@ import type { Order, Unit } from '../../shared/engine.ts';
 import type { DayReport } from '../../shared/game.ts';
 import { carriable, describeOrder, landings, moveTargets, supportable, supportInto } from '../../shared/rules.ts';
 import { rulesFor, setupOf } from '../../shared/setup.ts';
+import { Sidelined } from '../components/QuickGame.tsx';
+import { turnWord } from '../../shared/quick.ts';
 import { basicUnit, eraById, roster, specOf } from '../../shared/eras.ts';
 
 type Mode = 'move' | 'support' | 'convoy' | null;
@@ -279,7 +281,7 @@ export function Play() {
       + ' ' + timing + '\n\nSeal these orders?'
     )) return;
     if (!my.ready) { clearTimeout(saveTimer.current); sound("seal"); }
-    try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. Day ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. ' + timing); } catch (e: any) { toast(e.message); }
+    try { const r: any = await api.call('setReady', { day:world?.day, ready: !my.ready, orders: [...orders.values()] }); if (r.resolved) { toast(`Everyone sealed their orders. ${turnWord(setup)} ${r.resolved} has been resolved.`); await refreshWorld(); return; } setMy({ ...my, ready: r.ready }); refreshWorld(); if (r.ready) toast('Sealed. ' + timing); } catch (e: any) { toast(e.message); }
   };
   const resolveNow = async () => {
     setMenu(false);
@@ -287,6 +289,7 @@ export function Play() {
   };
 
   if (!world || !my) return <div className="loader">Unrolling the map…</div>;
+  if (!my.nation && setup.quick) return <Sidelined world={world} fallen={my.pastNation?.name} />;
   if (!my.nation) {
     return (
       <div className="authwrap"><div className="card deckle authcard">
@@ -306,7 +309,7 @@ export function Play() {
   const ownerOf = (r: number) => nation(world.owner[r]);
 
   let barText = 'Click one of your units to give it an order, or drag it onto a neighbouring region.';
-  if (replay) barText = `Replaying day ${replay.day}. Coloured arrows show every order; red ones failed.`;
+  if (replay) barText = `Replaying ${turnWord(setup).toLowerCase()} ${replay.day}. Coloured arrows show every order; red ones failed.`;
   else if (sel && mode === 'move') barText = targets.length ? 'Choose a destination or a highlighted region.' : 'No legal moves. Choose another order.';
   else if (sel && mode === 'support') barText = helper === null ? 'Click the unit you want to help.' : `Click where ${map.regions[helper].name} is going, or click it again to help it hold.`;
   else if (sel && mode === 'convoy') barText = helper === null ? (targets.length ? 'Choose a highlighted unit to carry.' : 'No eligible passenger has a route through these waters.') : `Click the coast where ${map.regions[helper].name}’s unit lands.`;
@@ -327,8 +330,8 @@ export function Play() {
           <span className="hide-sm"><b>{n.name}</b><small>{n.holdings} holdings, {n.units} units{my.protected ? ', protected' : ''}</small></span>
         </a>
         <div className="grow" />
-        <div className={`daychip ${left_ms < 3600000 ? 'urgent' : ''}`} title={world.daysToMuster === 0 ? 'Muster day: build or disband after this tick' : `Muster in ${world.daysToMuster} days`}>
-          <span>Day {world.day}</span><span className="t">{world.settings.manual ? 'Host-run' : fmtCountdown(left_ms)}</span>
+        <div className={`daychip ${left_ms < (setup.quick ? 60000 : 3600000) ? 'urgent' : ''}`} title={world.daysToMuster === 0 ? 'Muster: units are built or disbanded when this turn ends' : `Muster in ${world.daysToMuster} ${turnWord(setup).toLowerCase()}${world.daysToMuster === 1 ? '' : 's'}`}>
+          <span>{turnWord(setup)} {world.day}{setup.quick?.turns ? ` of ${setup.quick.turns}` : ''}</span><span className="t">{world.settings.manual ? 'Host-run' : fmtTurnClock(left_ms, !!setup.quick)}</span>
           {world.stats.players > 0 && <span className="sealedcount" title={timing}>{world.stats.sealed}/{world.stats.players} sealed</span>}
         </div>
         <button className={`btn small ghost manualbtn ${manual ? 'on' : ''} ${tour === 4 ? 'beacon' : ''}`} onClick={() => setManual(!manual)} title="Game Manual (?)" aria-label="Game Manual" aria-expanded={manual}>
@@ -376,8 +379,8 @@ export function Play() {
           {left === 'orders' && <OrdersTab my={my} units={myUnits} orders={orders} selected={selected} world={world}
             actions={<div className="orderExtras">
               {world.lastDay >= n.foundedDay && <>
-                <button className="btn small" onClick={() => setBriefing(x => x + 1)}><Icon name="scroll" size={16}/>Daily report</button>
-                <button title="Fill empty slots with legal orders from the previous day" className="btn small" disabled={!reusable.length || !!replay} onClick={() => {
+                <button className="btn small" onClick={() => setBriefing(x => x + 1)}><Icon name="scroll" size={16}/>{setup.quick ? 'Turn' : 'Daily'} report</button>
+                <button title="Fill empty slots with legal orders from the previous turn" className="btn small" disabled={!reusable.length || !!replay} onClick={() => {
                   const next = new Map(orders);
                   for (const o of reusable) next.set(o.unit, o);
                   commit(next); finish();
@@ -413,7 +416,7 @@ export function Play() {
           if (home !== undefined) setTimeout(() => v.flyTo(home, 2.5), 50);
           v.setArrows([...orders.values()].map((o) => toArrow(o, ORDER_COLOR[o.kind], false)));
         }} />
-        {replay && <div className="banner">Replay of day {replay.day} · <button className="btn small" onClick={() => g.current?.animateFrom(replay.before, movesOf(replay))}>Play again</button> <button className="btn small ghost" onClick={() => setReplay(null)}>Back to today</button></div>}
+        {replay && <div className="banner">Replay of {turnWord(setup).toLowerCase()} {replay.day} · <button className="btn small" onClick={() => g.current?.animateFrom(replay.before, movesOf(replay))}>Play again</button> <button className="btn small ghost" onClick={() => setReplay(null)}>Back to {setup.quick ? 'this turn' : 'today'}</button></div>}
         {!replay && my.protected && !sel && !hideProt && tour === null && (
           <div className="banner">Free cities are fair game. Direct attacks between you and other nations are blocked until day {n.protectedUntil}.
             <button className="x" aria-label="Dismiss" onClick={() => { prefs.set('ob-prot-seen', String(n.protectedUntil)); setHideProt(true); }}><Icon name="x" size={14} /></button>

@@ -26,7 +26,13 @@ export function AppProvider({ api, map, children }: { api: Api; map: GameMap; ch
   const [msg, setMsg] = useState<string | null>(null);
   const raster = rasterFor(map);
   const refreshMe = useCallback(async () => setMe(await api.call('me')), [api]);
-  const refreshWorld = useCallback(async () => setWorld(await api.call('world')), [api]);
+  const refreshWorld = useCallback(async () => {
+    const w = await api.call<WorldView>('world');
+    // count down to the server's deadline even when this computer's clock is off
+    const skew = w.now - Date.now();
+    if (Math.abs(skew) > 2000 && w.nextTickAt < Number.MAX_SAFE_INTEGER) w.nextTickAt -= skew;
+    setWorld(w);
+  }, [api]);
   const toast = useCallback((m: string) => { setMsg(m); setTimeout(() => setMsg((x) => (x === m ? null : x)), 3200); }, []);
   // Supabase: refresh on sign-in/out; a password-reset link lands on the new-password page
   useEffect(() => api.auth?.onChange((event) => {
@@ -35,9 +41,13 @@ export function AppProvider({ api, map, children }: { api: Api; map: GameMap; ch
   }), [api, refreshMe]);
   useEffect(() => {
     refreshMe(); refreshWorld();
-    const i = setInterval(refreshWorld, 20000);
-    return () => clearInterval(i);
   }, [refreshMe, refreshWorld]);
+  // a lobby fills, and a quick turn ends early, while you watch: look more often
+  const poll = world?.lobby ? 5000 : world?.setup?.quick && !world.outcome ? 10000 : 20000;
+  useEffect(() => {
+    const i = setInterval(() => { refreshWorld().catch(() => {}); }, poll);
+    return () => clearInterval(i);
+  }, [refreshWorld, poll]);
   // refresh right after the tick
   useEffect(() => {
     if (!world) return;
@@ -76,6 +86,8 @@ export function fmtCountdown(ms: number) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
+/** The turn clock. Quick turns are often minutes long, so theirs drops the empty hours. */
+export const fmtTurnClock = (ms: number, quick: boolean) => (quick ? fmtCountdown(ms).replace(/^00:/, '') : fmtCountdown(ms));
 export const prefs = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },

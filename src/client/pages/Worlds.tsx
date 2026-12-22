@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { TopNav } from '../components/Nav';
 import { EraBriefing, WorldSetupForm } from '../components/WorldSetup';
+import { QuickSetupForm } from '../components/QuickGame';
+import { duration, turnWord } from '../../shared/quick';
 import { eraById } from '../../shared/eras';
 import { COMPLEXITY, SIZES, type WorldSetup } from '../../shared/setup';
 
-type Room = { outcome?: Outcome; id: string; name: string; host?: boolean; invite?: string; members: number; day: number; setup?: WorldSetup };
-const describe = (s?: WorldSetup) => s ? `${eraById(s.era).name} · ${s.map === 'terra' ? 'Terra' : SIZES[s.size].label + ' random map'} · ${COMPLEXITY[s.complexity].label}` : '';
+type Room = { outcome?: Outcome; waiting?: boolean; id: string; name: string; host?: boolean; invite?: string; members: number; day: number; setup?: WorldSetup };
+const describe = (s?: WorldSetup) => s ? `${s.quick ? `Quick game, a turn every ${duration(s.quick.minutes)} · ` : ''}${eraById(s.era).name} · ${s.map === 'terra' ? 'Terra' : SIZES[s.size].label + ' random map'} · ${COMPLEXITY[s.complexity].label}` : '';
 
 export function Worlds() {
   const { api, me, toast } = useApp();
@@ -22,7 +24,7 @@ export function Worlds() {
   const [error, setError] = useState('');
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<'world' | 'quick' | null>(() => location.hash.startsWith('#/quick') && !api.demo ? 'quick' : null);
   useEffect(() => {
     if (me && !api.demo) api.call<Room[]>('listWorlds').then(list => {
       setRooms(list);
@@ -58,7 +60,7 @@ export function Worlds() {
     try {
       const {id} = await api.call(method, method === 'createWorld' ? {name:value, setup} : {invite:value.trim()});
       if (method === 'joinWorld') sessionStorage.removeItem('pendingInvite');
-      enter(id, method === 'createWorld' ? '/worlds' : '/found');
+      enter(id, method === 'createWorld' && !setup?.quick ? '/worlds' : '/found');
     } catch(e: any) { setError(e.message); setBusy(false); }
   }
   return <><TopNav/><main className="directory">
@@ -66,11 +68,12 @@ export function Worlds() {
     {!me ? <div className="signedOut"><h2>Play with friends</h2>{invite && <p>Your invitation is ready. Sign in to join.</p>}<p>Join Terra, host a private world or enter an invitation code after signing in.</p><a className="btn primary" href="#/login">Log in</a> <a className="btn" href="#/signup">Create an account</a></div> : <>
       <p>Each world has its own nations, messages and clock. You can rule one nation in each.</p>
       {error && <p role="alert" className="error">{error}</p>}
-      {creating ? <WorldSetupForm busy={busy} onCancel={() => setCreating(false)} onCreate={(name, setup) => submit('createWorld', name, setup)} /> :
+      {creating === 'quick' ? <QuickSetupForm busy={busy} onCancel={() => { setCreating(null); history.replaceState(null, '', '#/worlds'); }} onCreate={(name, setup) => submit('createWorld', name, setup)} /> :
+      creating ? <WorldSetupForm busy={busy} onCancel={() => setCreating(null)} onCreate={(name, setup) => submit('createWorld', name, setup)} /> :
       <div className="roomLayout"><section><h2>Games</h2>{[{id:'',name:'Terra',members:0,day:0} as Room, ...rooms].map(r =>
         <article key={r.id}>
           <div><h3>{r.name}</h3>
-          {r.id ? 'Day '+r.day+' · '+r.members+' joined' : 'Public world · Medieval · Terra'}
+          {r.id ? (r.waiting ? 'In the lobby' : turnWord(r.setup)+' '+r.day)+' · '+r.members+' joined' : 'Public world · Medieval · Terra'}
           {r.setup && <small className="roomSetup">{describe(r.setup)} · {objective(r.setup)}</small>}
           {r.setup && <details><summary>Era briefing</summary><EraBriefing era={r.setup.era} complexity={r.setup.complexity} /></details>}
           {r.outcome && <p>{r.outcome.headline}</p>}
@@ -87,13 +90,18 @@ export function Worlds() {
             }}>Copy invitation link</button>
           </details>}</div>
           {r.host && <button className="btn" aria-label={`Delete ${r.name}`} onClick={() => setDoomed(r)}>Delete</button>}
-          <button className="btn primary" onClick={()=>enter(r.id, r.outcome ? "/play" : "/found")}>{r.outcome ? "Results" : "Enter"}</button>
+          <button className="btn primary" onClick={()=>enter(r.id, r.outcome ? "/play" : "/found")}>{r.outcome ? "Results" : r.waiting ? "Lobby" : "Enter"}</button>
         </article>)}
       </section><aside>{available && !api.demo && <>
+        <div className="createCard quickCard">
+          <h3>Start a quick game</h3>
+          <p>A short match with friends. You set the time between turns and how it ends, and it starts once everyone has joined.</p>
+          <button className="btn primary" onClick={() => setCreating('quick')}>Set up a quick game</button>
+        </div>
         <div className="createCard">
           <h3>Host a private world</h3>
           <p>Pick an era from Classical to the Cold War, a random or classic map, its size and how complex the rules are.</p>
-          <button className="btn primary" onClick={() => setCreating(true)}>Create a world</button>
+          <button className="btn primary" onClick={() => setCreating('world')}>Create a world</button>
         </div>
         <form onSubmit={e=>{e.preventDefault(); submit('joinWorld',String(new FormData(e.currentTarget).get('value')));}}>
           <label>Join by code<input value={invite} onChange={e=>setInvite(e.target.value)} name="value" required maxLength={48} placeholder="Invitation code"/></label>

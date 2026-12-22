@@ -1,5 +1,6 @@
 import type { Coalition, DayReport, Nation } from './game.ts';
 import type { WorldSetup } from './setup.ts';
+import { finishQuick, quickObjective } from './quick.ts';
 
 export const goals = {
   sandbox: 'Sandbox · no end date',
@@ -11,10 +12,12 @@ export const pins = ['Attack', 'Defend', 'Request support', 'Expansion', 'Danger
 export type Pin = typeof pins[number];
 export type Outcome = { day: number; winners: number[]; headline: string };
 export function objective(setup?: WorldSetup) {
+  if (setup?.quick) return quickObjective(setup.quick);
   return setup?.victory === 'timed' ? 'Most holdings after ' + setup.duration + ' days' : goals[setup?.victory ?? 'sandbox'];
 }
 
 export function finish(s: WorldSetup, day: number, total: number, scores: Record<number, number>, nations: Nation[], coalitions: Coalition[]): Outcome | undefined {
+  if (s.quick) return finishQuick(s.quick, day, total, scores, nations);
   if (!total || !s.victory || s.victory === 'sandbox') return;
   const active = nations.filter(n => scores[n.id] > 0);
   if (s.victory === 'coalition') {

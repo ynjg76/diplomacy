@@ -16,6 +16,7 @@ import { Play } from './pages/Play.tsx';
 import { Chronicle, NationPage } from './pages/Info.tsx';
 import { ManualPage } from './components/Manual.tsx';
 import { TopNav } from './components/Nav.tsx';
+import { Lobby, Sidelined } from './components/QuickGame.tsx';
 
 document.documentElement.classList.toggle('night', prefs.get('dom-dark') === '1');
 function Router() {
@@ -25,10 +26,16 @@ function Router() {
   if (route.startsWith('/reset')) return <ResetPassword />;
   // signed in through Supabase but no ruler's name yet: ask for it before anything that needs one
   if (me?.needsName && (route.startsWith('/name') || route.startsWith('/play') || route.startsWith('/found') || route.startsWith('/login') || route.startsWith('/signup'))) return <ChooseName />;
-  if (route.startsWith('/worlds')) return me?.needsName ? <ChooseName/> : <Worlds/>;
+  if (route.startsWith('/worlds') || route.startsWith('/quick')) return me?.needsName ? <ChooseName/> : <Worlds/>;
   if (route.startsWith('/play') || route.startsWith('/found')) {
     if (!world) return <div className="loader">Loading world…</div>;
     if (world.outcome) return <Results world={world}/>;
+    if (world.setup?.quick && me) {
+      const seated = me.nationId !== null;
+      if (world.lobby && seated) return <Lobby world={world} />;
+      if (world.lobby) return <Found />;
+      if (!seated) return <Sidelined world={world} fallen={world.nations.find((n) => n.id === me.pastNation)?.name} />;
+    }
   }
   if (route.startsWith('/play')) return <Play />;
   if (route.startsWith('/login')) return <Auth mode="login" />;

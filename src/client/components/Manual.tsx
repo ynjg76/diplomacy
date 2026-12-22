@@ -39,9 +39,12 @@ function WorldGuide() {
     {world && <p><b>Current schedule</b> · {world.settings.manual ? 'Host-run' : world.settings.tickEveryMinutes ? `Every ${world.settings.tickEveryMinutes} minutes` : `Daily at ${String(world.settings.tickHourUtc).padStart(2, '0')}:${String(world.settings.tickMinuteUtc).padStart(2, '0')} UTC`}. {world.settings.autoResolve === false ? 'Sealing does not end the turn early.' : 'The turn also ends when all active players seal.'}</p>}
     <p>Simple uses two basic units. Standard adds convoys and any Standard units and rules for the era. Advanced includes the full roster and all era rules.</p>
     <p>Check Orders for two days’ warning of meteors, tornadoes, hurricanes, blizzards and tsunamis when hazards are on. Units starting in affected regions must hold on the event day and can still be attacked.</p>
+    <h4>Quick games</h4>
+    <p>A quick game is a short private match, set up under Worlds. The host picks the time between turns, from 1 minute to 7 days, and how the game ends: most cities after a number of turns, a share of all cities, or the last nation standing. It opens as a lobby. Players join with the invitation and choose a nation, and the host starts once enough are in. After that nobody new can join.</p>
+    <p>Each turn gets its full time and ends early when every player seals. There is no newcomer protection, no hazards and no admin tools, and the muster comes every 3 turns. If all players stop giving orders for 6 turns (at least 30 minutes), the nation with the most cities wins.</p>
     <h4>Victory</h4>
     {world && <p><b>{world.name}</b> · {objective(setup)}</p>}
-    <p>Sandbox has no end date. Domination requires 40% of all holdings. A coalition needs at least two active members and 60% together. Timed worlds compare holdings after 30, 60 or 100 days. Tied leaders share victory. The game checks scores after each resolution, including free cities in the total.</p>
+    <p>These are the goals for ordinary private worlds. Sandbox has no end date. Domination requires 40% of all holdings. A coalition needs at least two active members and 60% together. Timed worlds compare holdings after 30, 60 or 100 days. Tied leaders share victory. The game checks scores after each resolution, including free cities in the total.</p>
     <h4>Compare eras</h4>
     <label>Era<select value={era.id} onChange={e => setChoice(e.target.value)}>
       {ERAS.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -251,7 +254,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'muster', title: 'Muster Day', summary: 'How you gain and lose units.',
     body: () => (<>
-      <p>Every 7th day is Muster Day. Check Orders for the next muster. When it resolves, your holdings are counted against your units.</p>
+      <p>Every 7th day is Muster Day (every 3rd turn in a quick game). Check Orders for the next muster. When it resolves, your holdings are counted against your units.</p>
       <ul className="rules-list">
         <li>More holdings than units: new units appear in your home cities, as long as you still own them and they are empty. Queue units from your era in Orders. Ships require a coast. Locked units must wait for their unlock day. Empty slots are filled automatically where possible.</li>
         <li>More units than holdings: the units farthest from home are disbanded.</li>
@@ -264,7 +267,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'safety', title: 'Protection and endings', summary: 'New players, falling and going quiet.',
     body: () => (<>
       <dl className="ctl">
-        <dt>Protection</dt><dd>For the first 3 days, other players cannot attack you and you cannot attack them. You can attack free cities. Protection also blocks direct attacks between you and computer nations.</dd>
+        <dt>Protection</dt><dd>Except in quick games, for the first 3 days other players cannot attack you and you cannot attack them. You can attack free cities. Protection also blocks direct attacks between you and computer nations.</dd>
         <dt>Falling</dt><dd>Lose your last holding and your nation falls. You can found a new one the next day.</dd>
         <dt>Going quiet</dt><dd>Seven days without orders and your nation goes dormant: its units vanish and its cities become free again.</dd>
         <dt>Joining</dt><dd>Choose a culture with a free starting spot. The seven cultures are {CULTURES.map((c) => c.name).join(', ')}.</dd>

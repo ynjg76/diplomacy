@@ -34,6 +34,12 @@ Other commands:
 | `npm run typecheck` | TypeScript check of everything |
 | `npm run build:demo` | Single-file offline demo in `dist-demo/index.html` (the whole game runs in the browser, saved in localStorage) |
 
+### Quick games
+
+A quick game (`src/shared/quick.ts`) is a private world with `setup.quick` set. It is created with `lobby: true` and no running clock. Members join and found nations in the lobby, then the host calls `startGame`, which needs the chosen number of player nations, seats any computer nations and removes `lobby`. Turns use a rolling interval (`settings.rolling`): the full time the host picked, from one minute to a week, counted from the moment the turn opens. The host is not an admin, so nobody can move the clock or edit the board.
+
+On the hosted site a due turn resolves on the next request from anyone, so it lands seconds after the deadline while a player has the game open. With no tab open, the five-minute cron resolves it.
+
 ### Private worlds and forecasts
 
 Each account can host up to ten private games. The host starts as admin. Hosts can add computer nations, choose one of eight eras from Classical to Cold War, and set complexity, hazards and turn pace. Generated maps use a seed, size (260, 600, 1,200 or 2,200 regions), land shape and sea level. Codes are reusable and grant membership to anyone who has one. Members must sign in. The offline demo remains single-world.
