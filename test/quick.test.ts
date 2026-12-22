@@ -83,6 +83,21 @@ describe('the lobby', () => {
     await expect(as('Ada', 'leaveLobby')).rejects.toThrow(/host/);
   });
 
+  it('lets the host remove a player, freeing their land, and clears nations left by deleted accounts', async () => {
+    const { g, room, as, join, found } = await host();
+    for (const p of ['Bo', 'Cy', 'Di']) { await join(p); await found(p); }
+    await found('Ada');
+    await expect(as('Cy', 'adminKick', { user: 'Bo' })).rejects.toThrow(/admin/);
+    const bo = room.db.world.nations.find((n) => n.name === 'Boland')!;
+    await as('Ada', 'adminKick', { user: 'Bo' });
+    expect(room.db.world.nations).not.toContain(bo);
+    expect(room.db.world.owner).not.toContain(bo.id);
+    await expect(join('Bo')).rejects.toThrow(/removed you/);
+    await g.call('deleteAccount', { uid: 'Di' }, { confirm: 'delete' });
+    await as('Ada', 'startGame');
+    expect(room.db.world.nations.map((n) => n.name).sort()).toEqual(['Adaland', 'Cyland']);
+  });
+
   it('finds everyone a start on cramped maps, then seats the computer nations', async () => {
     for (const seed of [1, 2, 3, 4]) {
       const { room, as, join, found } = await host({ players: 4 }, { seed, bots: 'few' });

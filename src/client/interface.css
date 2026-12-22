@@ -314,3 +314,34 @@ body .card {border-radius:var(--r-md);border:1px solid var(--rule);box-shadow:no
  .game .daychip {flex-direction:column;gap:0;line-height:1.15}
  .game .daychip .t {font-size:12px}
 }
+
+/* Player safety, account and privacy pages */
+.safetyBtn {display:inline-grid;place-items:center;flex:none;width:30px;height:30px;margin:-6px -6px -6px 0;padding:0;border:0;border-radius:var(--r-sm);background:none;color:var(--ink-2);cursor:pointer}
+.safetyBtn:hover {background:var(--paper-3);color:var(--ink)}
+.game .nationrow .safetyBtn {margin:0;width:34px;height:34px}
+.brief h3 {font-size:1.1rem;margin:0 0 4px}
+.brief.safety h2 {margin-bottom:.25rem}
+.brief.safety p {margin:0 0 10px;color:var(--ink-2)}
+.brief.safety :is(section,form) {border-top:1px solid var(--rule);margin-top:16px;padding-top:16px}
+.brief.safety label {display:block;margin:12px 0 0}
+.brief.safety :is(select,textarea) {display:block;width:100%;margin-top:4px}
+:is(.brief,.report) blockquote {margin:10px 0;padding:10px 12px;background:var(--paper-2);border-radius:var(--r-md);overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+.report blockquote small {display:block;margin-top:4px;color:var(--ink-2)}
+.report {padding:12px 0;border-top:1px solid var(--rule);font-size:.9rem;overflow-wrap:anywhere}
+.report:first-of-type {border-top:0}
+.report p {margin:2px 0}
+.settings {position:relative}
+.settings .badge {position:absolute;top:-6px;right:-6px}
+.prose {max-width:720px}
+.prose h1 {margin:0 0 .4em}
+.prose h2 {margin:1.6em 0 .4em}
+.prose :is(p,li) {font-size:1.06rem;line-height:1.6;max-width:66ch}
+.prose ul {padding-left:1.2em}
+.prose li {margin:.35em 0}
+.prose form {max-width:340px;margin-top:20px}
+.prose form .btn {margin-top:14px}
+.prose .mutedList {list-style:none;padding:0;max-width:420px}
+.mutedList li {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.siteFoot {display:flex;gap:26px;padding:24px var(--margin) 110px;background:var(--paper-2)}
+.lobby .siteFoot a {min-height:42px;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.accountLink {display:grid;place-items:center;padding:8px}

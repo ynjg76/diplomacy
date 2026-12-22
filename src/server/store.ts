@@ -27,7 +27,7 @@ export class FileStore implements Store {
   async load() { return fs.existsSync(this.file) ? (JSON.parse(fs.readFileSync(this.file, 'utf8')) as Db) : null; }
   async save(db: Db) {
     const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.writeFileSync(tmp, JSON.stringify({ ...db, purge: undefined })); // purge is only for the Postgres store
     fs.renameSync(tmp, this.file);
   }
   async close() {}

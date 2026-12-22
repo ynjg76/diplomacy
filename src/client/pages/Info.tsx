@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { TopNav } from '../components/Nav.tsx';
 import { Flag, Icon } from '../components/Art.tsx';
+import { SafetyDialog } from '../components/Safety.tsx';
 import { FlagDialog } from '../components/FlagMaker.tsx';
 import { turnWord } from '../../shared/quick.ts';
 import { cultureById, CULTURES } from '../../shared/names.ts';
@@ -49,6 +50,7 @@ export function Chronicle() {
 export function NationPage({ id }: { id: number }) {
   const { api, map, world, me } = useApp();
   const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState('');
   useEffect(() => { api.call('nationPage', { id }).then(setD).catch((e) => setErr(e.message)); }, [id, world?.day]);
@@ -69,12 +71,14 @@ export function NationPage({ id }: { id: number }) {
             <Flag flag={n.flag} width={150} />
             {me?.nationId === n.id && n.status === 'active' && !world?.outcome && <button className="btn small" style={{ marginTop: 10 }} onClick={() => setEditing(true)}>Change flag</button>}
           </div>
+          {reporting && <SafetyDialog subject={{ nation: n }} onClose={() => setReporting(false)} />}
           {editing && <FlagDialog nation={n} onClose={() => setEditing(false)} onSaved={(flag) => setD({ ...d, nation: { ...n, flag } })} />}
           <div>
             <h1 style={{ fontSize: '3rem', margin: '0 0 0.3rem' }}>{n.name}</h1>
             <p className="muted" style={{ margin: '0 0 0.4rem' }}>{c?.name} nation{world?.setup.quick ? '' : `, founded day ${n.foundedDay}`}{n.bot ? ', computer-run' : n.ownerName ? `, led by ${n.ownerName}` : ''}</p>
             {n.motto && <p style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontSize: '1.2rem', margin: 0 }}>“{n.motto}”</p>}
             <p className="muted" style={{ margin: '0.4rem 0 0' }}>{n.status !== 'active' ? `This nation is ${n.status}.` : `${n.holdings} holdings · ${n.units} units${co ? ` · member of ${co.name}` : ''}`}</p>
+            {me && n.ownerName && !n.bot && n.ownerName !== me.username && <button className="btn small" style={{ marginTop: 10 }} onClick={() => setReporting(true)}>Mute or report</button>}
           </div>
         </div>
         <hr className="rule" />

@@ -93,6 +93,7 @@ export function Landing() {
     <DayCycle/>
     <Training/>
     <WorldBuilder canCreate={!api.demo}/>
+    <footer className="siteFoot"><a href="#/manual">How to play</a><a href="#/privacy">Privacy</a></footer>
     <div className={docked ? 'playDock visible' : 'playDock'} aria-hidden={!docked}>
       <button tabIndex={docked ? 0 : -1} aria-label="Back to top" onClick={()=>{
         play.current?.focus({preventScroll:true});

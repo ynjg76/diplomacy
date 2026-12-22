@@ -14,6 +14,7 @@ import { Auth, ChooseName, ResetPassword } from './pages/Auth.tsx';
 import { Found } from './pages/Found.tsx';
 import { Play } from './pages/Play.tsx';
 import { Chronicle, NationPage } from './pages/Info.tsx';
+import { Account, Privacy, Suspended } from './pages/Account.tsx';
 import { ManualPage } from './components/Manual.tsx';
 import { TopNav } from './components/Nav.tsx';
 import { Lobby, Sidelined } from './components/QuickGame.tsx';
@@ -24,6 +25,9 @@ function Router() {
   const { me, world } = useApp();
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
   if (route.startsWith('/reset')) return <ResetPassword />;
+  if (route.startsWith('/privacy')) return <Privacy />;
+  if (route.startsWith('/account')) return <Account />;
+  if (me?.suspended && ['/play', '/found', '/worlds', '/quick'].some((r) => route.startsWith(r))) return <Suspended />;
   // signed in through Supabase but no ruler's name yet: ask for it before anything that needs one
   if (me?.needsName && (route.startsWith('/name') || route.startsWith('/play') || route.startsWith('/found') || route.startsWith('/login') || route.startsWith('/signup'))) return <ChooseName />;
   if (route.startsWith('/worlds') || route.startsWith('/quick')) return me?.needsName ? <ChooseName/> : <Worlds/>;

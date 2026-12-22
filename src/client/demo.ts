@@ -53,7 +53,7 @@ export class LocalApi implements Api {
     const token = store.get(TOKEN) ?? undefined;
     const out = await g.call(method, token, args);
     if ((method === 'login' || method === 'signup') && out?.token) { store.set(TOKEN, out.token); return { me: out.me } as T; }
-    if (method === 'logout') store.del(TOKEN);
+    if (method === 'logout' || method === 'deleteAccount') store.del(TOKEN);
     return JSON.parse(JSON.stringify(out ?? null)) as T;
   }
   reset() { store.del(KEY); store.del(TOKEN); location.reload(); }

@@ -3,6 +3,7 @@ import { objective } from '../../shared/campaign';
 import { useApp, type MyState, type WorldView } from '../state.tsx';
 import { Flag, Icon } from './Art.tsx';
 import { UnitToken } from './Piece.tsx';
+import { SafetyButton, SafetyDialog, type Subject } from './Safety.tsx';
 import { adjudicate, type Order, type Unit } from '../../shared/engine.ts';
 import type { DayReport, Standing } from '../../shared/game.ts';
 import { adjacentFor } from '../../shared/mapgen.ts';
@@ -144,10 +145,11 @@ export function OrdersTab({ my, units, orders, selected, world, actions, onSelec
   );
 }
 
-export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMessage: (id: number) => void; onLocate: (r: number) => void }) {
+export function NationsTab({ myId, muted, onMuted, onMessage, onLocate }: { myId: number; muted: number[]; onMuted: () => void; onMessage: (id: number) => void; onLocate: (r: number) => void }) {
   const { api, world, refreshWorld, toast } = useApp();
   const [invites, setInvites] = useState<{ id: number; name: string }[]>([]);
   const [coName, setCoName] = useState('');
+  const [subject, setSubject] = useState<Subject>();
   const [sort, setSort] = useState("Holdings");
   const [filter, setFilter] = useState('');
   useEffect(() => { api.call<any>('myInvites').then(setInvites).catch(() => {}); }, [world?.day]);
@@ -189,6 +191,7 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
             <span style={{ display: 'flex', gap: 4, marginTop: 2 }}>
               {!n.bot && world.day < n.protectedUntil && <span className="pill prot">protected</span>}
               {!n.bot && n.status === 'active' && <span className={`pill ${n.sealed ? 'sealed' : 'unsealed'}`} title={n.sealed ? 'Orders sealed for today' : 'Still writing orders'}>{n.sealed ? 'sealed' : 'not sealed'}</span>}
+              {muted.includes(n.id) && <span className="pill">muted</span>}
               {n.coalition && <span className="pill">{world.coalitions.find((c) => c.id === n.coalition)?.name}</span>}
             </span>
           </span>
@@ -196,11 +199,13 @@ export function NationsTab({ myId, onMessage, onLocate }: { myId: number; onMess
             <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <button className="btn small ghost" onClick={() => onMessage(n.id)}>Message</button>
               {mine && !n.coalition && <button className="btn small ghost" onClick={() => run('inviteToCoalition', { nation: n.id }, `Invitation sent to ${n.name}.`)}>Invite</button>}
+              {!n.bot && <SafetyButton name={n.name} onClick={() => setSubject({ nation: n })} />}
             </span>
           )}
           <button className="btn small ghost" aria-label={`Locate ${n.name}`} title="Show on map" onClick={() => onLocate(n.capital ?? world.owner.indexOf(n.id))}><Icon name="globe" size={14} /></button>
         </div>
       ))}
+      {subject && <SafetyDialog subject={subject} onClose={() => setSubject(undefined)} onMuted={onMuted} />}
     </div>
   );
 }
