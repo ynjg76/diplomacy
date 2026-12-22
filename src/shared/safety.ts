@@ -36,6 +36,9 @@ export interface Safety {
 }
 export interface Purge { users: string[]; senders: number[]; messages: number[] }
 
+/** Actions that keep working before a game starts and after it ends. */
+export const SAFETY_METHODS = ['mute', 'unmute', 'myMutes', 'report', 'adminPlayers', 'adminReports', 'adminCloseReport', 'adminRemoveMessage', 'adminSilence', 'adminKick', 'adminLetBack'] as const;
+
 const DAY = 86400000;
 /** Deleted ids are remembered for longer than any backup is kept. */
 export const GONE_DAYS = 30;
@@ -92,12 +95,12 @@ export function eraseEverywhere(root: Db, uid: string, now: number) {
   const senders = eraseFrom(root, uid);
   const announce = (db: Db, body: string) => db.messages.push({ id: db.nextMessageId++, channel: 'world', from: 0, body, at: now });
   root.rooms = root.rooms?.filter((room) => {
-    const hosted = room.db.users[0]?.id === uid;
+    const host = room.db.users[0]?.id === uid ? room.db.users[0] : undefined;
     eraseFrom(room.db, uid);
     if (!room.db.users.length) return false;
-    if (hosted) {
+    if (host) {
       const next = room.db.users.find((u) => u.isAdmin) ?? room.db.users[0];
-      next.isAdmin = true;
+      next.isAdmin ||= host.isAdmin; // a host without admin tools passes on none
       room.db.users = [next, ...room.db.users.filter((u) => u !== next)];
       announce(room.db, `The host deleted their account. ${next.username} is the new host.`);
     }

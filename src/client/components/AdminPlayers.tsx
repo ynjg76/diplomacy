@@ -3,21 +3,22 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { REASONS, type PlayerReport } from '../../shared/safety.ts';
 
-export type Player = { id: string; username: string; isAdmin: boolean; nation: string | null; silencedUntil: number };
+export type Player = { id: string; username: string; isAdmin: boolean; moderates: boolean; nation: string | null; silencedUntil: number };
 type Report = PlayerReport & { byName: string; againstName: string; earlier: number; shown: boolean };
 type Run = (method: string, args: any, done: (r: any) => string) => Promise<void>;
 
 const place = (channel: string) => channel === 'world' ? 'world chat' : channel.startsWith('dm:') ? 'a private message' : channel.startsWith('co:') ? 'coalition chat' : 'continent chat';
 const when = (at: number) => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-export function AdminPlayers({ players, removed, busy, run }: { players: Player[]; removed: { id: string; username: string }[]; busy: boolean; run: Run }) {
+export function AdminPlayers({ busy, run }: { busy: boolean; run: Run }) {
   const { api, me, toast } = useApp();
   const inRoom = !api.demo && !!sessionStorage.getItem('dominion.room');
+  const [{ players, removed }, setPeople] = useState<{ players: Player[]; removed: { id: string; username: string }[] }>({ players: [], removed: [] });
   const [reports, setReports] = useState<Report[]>([]);
   const [target, setTarget] = useState<{ id: string; username: string; nation: string | null; escalated?: boolean }>();
   const [rename, setRename] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const load = () => api.call<Report[]>('adminReports').then(setReports).catch((e) => toast(e.message));
+  const load = () => Promise.all([api.call<Report[]>('adminReports').then(setReports), api.call('adminPlayers').then(setPeople)]).catch((e) => toast(e.message));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (target) { setRename(false); dialog.current?.showModal(); } }, [target]);
   const act: Run = async (method, args, done) => { await run(method, args, done); await load(); };
@@ -36,7 +37,7 @@ export function AdminPlayers({ players, removed, busy, run }: { players: Player[
       {!reports.length && <p className="muted">No reports waiting.</p>}
       {reports.map((r) => {
         const p = r.world === undefined ? players.find((x) => x.id === r.against) : undefined;
-        const canSuspend = p ? !p.isAdmin : r.world !== undefined && players.some((x) => x.id === r.against && !x.isAdmin);
+        const canSuspend = p ? !p.moderates : r.world !== undefined && players.some((x) => x.id === r.against && !x.isAdmin);
         return (
           <article key={r.id} className="report">
             <b>{REASONS[r.reason]}</b>
@@ -47,7 +48,7 @@ export function AdminPlayers({ players, removed, busy, run }: { players: Player[
             <p className="muted">Reported by {r.byName}, {when(r.at)}</p>
             <div className="admin-row">
               {r.shown && <button className="btn small" disabled={busy} onClick={() => act('adminRemoveMessage', { id: r.message!.id }, () => 'Message removed')}>Remove message</button>}
-              {p && !p.isAdmin && chatSelect(p)}
+              {p && !p.moderates && chatSelect(p)}
               {canSuspend && <button className="btn small" disabled={busy} onClick={() => setTarget({ id: r.against, username: r.againstName, nation: p?.nation ?? null, escalated: r.world !== undefined })}>{kick} player</button>}
               <button className="btn small ghost" disabled={busy} onClick={() => act('adminCloseReport', { id: r.id }, () => 'Report closed')}>Close report</button>
             </div>
@@ -60,10 +61,10 @@ export function AdminPlayers({ players, removed, busy, run }: { players: Player[
       <ul className="admin-players">
         {players.map((p) => (
           <li key={p.id}>
-            <span><b>{p.username}</b>{p.nation ? ` · ${p.nation}` : ''}{p.isAdmin ? ' · admin' : ''}{p.silencedUntil ? ` · chat blocked until ${when(p.silencedUntil)}` : ''}</span>
+            <span><b>{p.username}</b>{p.nation ? ` · ${p.nation}` : ''}{p.isAdmin ? ' · admin' : p.moderates && inRoom ? ' · host' : ''}{p.silencedUntil ? ` · chat blocked until ${when(p.silencedUntil)}` : ''}</span>
             {p.id !== me?.id && <div className="admin-row">
-              <button className="btn small ghost" disabled={busy} onClick={() => act('adminSetAdmin', { user: p.id, admin: !p.isAdmin }, () => (p.isAdmin ? `${p.username} is no longer an admin.` : `${p.username} is now an admin.`))}>{p.isAdmin ? 'Remove admin' : 'Make admin'}</button>
-              {!p.isAdmin && <>{chatSelect(p)}<button className="btn small ghost" disabled={busy} onClick={() => setTarget(p)}>{kick}…</button></>}
+              {me?.isAdmin && <button className="btn small ghost" disabled={busy} onClick={() => act('adminSetAdmin', { user: p.id, admin: !p.isAdmin }, () => (p.isAdmin ? `${p.username} is no longer an admin.` : `${p.username} is now an admin.`))}>{p.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
+              {!p.moderates && <>{chatSelect(p)}<button className="btn small ghost" disabled={busy} onClick={() => setTarget(p)}>{kick}…</button></>}
             </div>}
           </li>
         ))}

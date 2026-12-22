@@ -4,7 +4,7 @@ import { Game, GameError, USERNAME_RULE, type Caller } from '../shared/game.ts';
 import type { Identity } from './auth.ts';
 
 /** Methods that only read. The Edge Function runs them without taking the world lock. */
-export const READ_ONLY = new Set(['me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'myState', 'channels', 'myInvites', 'adminOverview', 'adminReports', 'myMutes']);
+export const READ_ONLY = new Set(['me', 'world', 'nationPage', 'reports', 'chronicle', 'startSpots', 'myState', 'channels', 'myInvites', 'adminOverview', 'adminReports', 'adminPlayers', 'myMutes']);
 const LOCAL_AUTH = new Set(['signup', 'login', 'logout']);
 
 export async function supabaseRpc(game: Game, method: string, args: unknown, who: Identity | null) {

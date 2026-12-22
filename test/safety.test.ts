@@ -162,7 +162,7 @@ describe('admin actions', () => {
     await expect(s.call(CY, 'joinWorld', { invite })).rejects.toThrow(/removed you/);
     expect(await s.call(CY, 'listWorlds')).toEqual([]);
     await s.call(BO, 'resolveNow', { roomId }); // the computer can lead it
-    expect((await s.call(BO, 'adminOverview', { roomId })).removed).toMatchObject([{ id: CY.uid, username: 'Cy' }]);
+    expect((await s.call(BO, 'adminPlayers', { roomId })).removed).toMatchObject([{ id: CY.uid, username: 'Cy' }]);
     await s.call(BO, 'adminLetBack', { user: CY.uid, roomId });
     await s.call(CY, 'joinWorld', { invite });
     await s.found(CY, 'Fresh Start', roomId);
@@ -173,8 +173,26 @@ describe('admin actions', () => {
     const { roomId } = await room(s);
     await s.call(BO, 'adminSetAdmin', { user: CY.uid, admin: true, roomId });
     await expect(s.call(CY, 'adminSetAdmin', { user: BO.uid, admin: false, roomId })).rejects.toThrow(/host/);
-    await expect(s.call(CY, 'adminKick', { user: BO.uid, roomId })).rejects.toThrow(/admin rights/);
+    await expect(s.call(CY, 'adminKick', { user: BO.uid, roomId })).rejects.toThrow(/host/);
     await expect(s.call(BO, 'adminKick', { user: CY.uid, roomId })).rejects.toThrow(/admin rights/);
+  });
+
+  it('lets a host without admin tools moderate, and passes on no more than that', async () => {
+    const s = setup();
+    const { roomId, invite, db } = await room(s, true);
+    db.users[0].isAdmin = false;
+    const b = await s.found(BO, 'Boden', roomId); await s.found(CY, 'Cyden', roomId);
+    expect(await s.call(BO, 'me', { roomId })).toMatchObject({ isAdmin: false, moderates: true });
+    expect((await s.call(CY, 'me', { roomId })).moderates).toBe(false);
+    await expect(s.call(BO, 'adminAdvance', { roomId })).rejects.toThrow(/admin/);
+    await s.call(CY, 'report', { nation: b, reason: 'abuse', roomId });
+    expect(s.db.reported).toHaveLength(1); // not to the host themselves
+    await s.call(BO, 'adminSilence', { user: CY.uid, hours: 1, roomId });
+    await s.call(BO, 'adminKick', { user: CY.uid, roomId });
+    await s.call(BO, 'adminLetBack', { user: CY.uid, roomId });
+    await s.call(CY, 'joinWorld', { invite });
+    await s.call(BO, 'deleteAccount', { confirm: 'delete' });
+    expect(db.users[0]).toMatchObject({ isAdmin: false });
   });
 
   it('suspends the account when removed from the public world', async () => {

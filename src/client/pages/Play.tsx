@@ -353,7 +353,7 @@ export function Play() {
               </>
             )}
             {me?.isAdmin && !world.settings.manual && <TickSettings />}
-            {me?.isAdmin && <button className="btn small" style={{ marginTop: '0.6rem' }} onClick={() => { setMenu(false); setAdminOpen(true); }}>Admin tools{my.openReports > 0 ? ` (${my.openReports} ${my.openReports === 1 ? 'report' : 'reports'})` : ': players, days, units…'}</button>}
+            {me?.moderates && <button className="btn small" style={{ marginTop: '0.6rem' }} onClick={() => { setMenu(false); setAdminOpen(true); }}>{me.isAdmin ? 'Admin tools' : 'Players and reports'}{my.openReports > 0 ? ` (${my.openReports} ${my.openReports === 1 ? 'report' : 'reports'})` : me.isAdmin ? ': players, days, units…' : ''}</button>}
             <hr className="rule" />
             <button className="btn small ghost" onClick={async () => { await api.call('logout'); await refreshMe(); go('/'); }}>Log out</button>
           </div></div>
@@ -361,7 +361,7 @@ export function Play() {
       </header>
 
       {flagOpen && <FlagDialog nation={n} onClose={() => setFlagOpen(false)} />}
-      {adminOpen && me?.isAdmin && (
+      {adminOpen && me?.moderates && (
         <AdminPanel region={region ?? selected} onClose={() => setAdminOpen(false)} onChanged={async () => { await refreshWorld(); await loadMine(); }} />
       )}
 

@@ -3,13 +3,11 @@ import { basicUnit, eraById } from '../../shared/eras.ts';
 import { useEffect, useState } from 'react';
 import { useApp } from '../state.tsx';
 import { Icon } from './Art.tsx';
-import { AdminPlayers, type Player } from './AdminPlayers.tsx';
+import { AdminPlayers } from './AdminPlayers.tsx';
 
 type Overview = {
   day: number; muster: boolean; daysToMuster: number;
   settings: { openTick: boolean; autoResolve?: boolean; tickHourUtc: number; tickEveryMinutes: number };
-  players: Player[];
-  removed: { id: string; username: string }[];
   nations: { id: number; name: string; bot: boolean; protectedUntil: number }[];
 };
 
@@ -23,11 +21,11 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
   const [unitType, setUnitType] = useState(() => basicUnit(era, 'legion').id);
   const [protNation, setProtNation] = useState<number>(me?.nationId ?? 0);
   const load = async () => { try { setOv(await api.call('adminOverview')); } catch (e: any) { toast(e.message); } };
-  useEffect(() => { load(); }, [world?.day]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (me?.isAdmin) load(); }, [world?.day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (method: string, args: any, done: (r: any) => string) => {
     setBusy(true);
-    try { const r = await api.call(method, args); toast(done(r)); await onChanged(); await load(); }
+    try { const r = await api.call(method, args); toast(done(r)); await onChanged(); if (me?.isAdmin) await load(); }
     catch (e: any) { toast(e.message); } finally { setBusy(false); }
   };
   const r = region !== null ? map.regions[region] : null;
@@ -38,13 +36,13 @@ export function AdminPanel({ region, onClose, onChanged }: { region: number | nu
   return (
     <div className="admin-panel card" role="dialog" aria-label="Admin tools">
       <div className="admin-head">
-        <div style={{flex:1}}><div className="eyebrow">Administrator</div><h3>World controls</h3></div>
+        <div style={{flex:1}}><div className="eyebrow">{me?.isAdmin ? 'Administrator' : 'Host'}</div><h3>{me?.isAdmin ? 'World controls' : 'Players and reports'}</h3></div>
         <button className="btn small ghost" onClick={onClose} aria-label="Close admin tools"><Icon name="x" size={14} /></button>
       </div>
-      {!ov ? <p className="muted">Loading…</p> : (
+      <AdminPlayers busy={busy} run={run} />
+      {!me?.isAdmin ? null : !ov ? <p className="muted">Loading…</p> : (
         <>
-          <AdminPlayers players={ov.players} removed={ov.removed ?? []} busy={busy} run={run} />
-          <section>
+                    <section>
             <h4>Time</h4>
             <p className="muted">Day {ov.day}. {ov.muster ? 'Today is Muster Day.' : `Muster in ${ov.daysToMuster} day${ov.daysToMuster === 1 ? '' : 's'}.`} Every skipped day runs the full daily tick: computer nations move, battles resolve, the chronicle is written.</p>
             <div className="admin-row">
