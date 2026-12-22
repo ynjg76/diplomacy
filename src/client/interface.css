@@ -272,6 +272,7 @@ body .card {border-radius:var(--r-md);border:1px solid var(--rule);box-shadow:no
 .brief::backdrop {background:#08112888}
 .brief h2 {margin:.5rem 0 1.25rem}
 .brief .btn {margin:4px 0}
+.confirmActions {display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .recordGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));gap:8px;margin:12px 0}
 .recordGrid div {padding:12px 14px;border-radius:var(--r-md);background:var(--paper-2);color:var(--ink-2);font-size:13px}
 .recordGrid strong {display:block;color:var(--ink);font-size:1.55rem;line-height:1.4}
